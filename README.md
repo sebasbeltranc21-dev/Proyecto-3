@@ -4,9 +4,15 @@ Arcade en pixel art con cuatro modos. Recorre Ecuador en Modo Libre, sigue la hi
 
 ## Cómo jugar
 
-Abre `dist/index.html` en un navegador. En la pantalla de inicio, el botón **Controles** muestra las teclas y las acciones disponibles.
+[**Jugar Ecuador a Puño Limpio en Vercel**](https://ecuador-a-puno-limpio.vercel.app/)
 
-`dist/` contiene el juego y sus recursos. `soundtrack/` contiene las partituras y el programa que genera los bucles de la banda sonora original.
+En la pantalla de inicio, pulsa **Jugar** para elegir un modo o **Controles** para ver las teclas y las acciones disponibles.
+
+## Código del juego
+
+- [`index.html`](index.html) y [`style.css`](style.css) contienen la interfaz.
+- [`game.js`](game.js) contiene el motor en JavaScript con Canvas 2D. [`quito-expansion.js`](quito-expansion.js) amplía Quito a Pie.
+- [`assets/`](assets/) contiene los gráficos y sonidos. [`soundtrack/`](soundtrack/) contiene las partituras y el programa que genera los bucles de la banda sonora original.
 
 ## Créditos
 
