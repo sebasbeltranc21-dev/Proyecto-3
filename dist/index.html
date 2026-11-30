@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111028">
+  <meta name="description" content="Arcade ecuatoriano en pixel art con Modo Libre, Modo Historia y Duelo.">
+  <title>Ecuador a Puño Limpio · Arcade ecuatoriano</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="quito-expansion.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <main class="cabinet" aria-label="Ecuador a Puño Limpio">
+    <section id="title-screen" class="game-screen title-screen" aria-labelledby="title">
+      <div class="title-stage" id="title-art" aria-hidden="true"></div>
+      <span class="frame-corners" aria-hidden="true"></span>
+      <img id="title-left-actor" class="title-actor title-actor-left" alt="">
+      <img id="title-right-actor" class="title-actor title-actor-right" alt="">
+      <div class="title-content">
+        <h1 id="title" class="game-logo"><span>ECUADOR</span> <strong>A PUÑO LIMPIO</strong></h1>
+        <div id="title-actions" class="menu-actions title-actions" aria-label="Menú principal">
+          <button class="menu-button" id="title-play">JUGAR</button>
+          <button class="menu-button" id="title-duel" aria-describedby="duel-progress">DUELO</button>
+          <button class="menu-button" id="help">CONTROLES</button>
+          <button class="menu-button" id="sound" aria-haspopup="dialog">SONIDO</button>
+          <p class="duel-progress" id="duel-progress"></p>
+        </div>
+      </div>
+      <div class="title-bottom"><span class="title-credit">Por: Sebas B. con Codex</span><span class="keyboard-hint"><kbd>↑</kbd><kbd>↓</kbd> &nbsp; <kbd>Enter</kbd></span><button class="pixel-link" id="credits">CRÉDITOS</button></div>
+    </section>
+
+    <section id="mode-screen" class="game-screen mode-screen" hidden aria-labelledby="mode-title">
+      <span class="frame-corners" aria-hidden="true"></span>
+      <div class="mode-panel pixel-panel">
+        <h2 class="screen-heading" id="mode-title">ELIGE MODO</h2>
+        <div class="menu-actions" aria-label="Modos de juego">
+          <button id="mode-free" class="menu-button mode-choice"><strong>MODO LIBRE</strong><span>10 escenarios por Ecuador</span></button>
+          <button id="mode-story" class="menu-button mode-choice"><strong>MODO HISTORIA</strong><span>De la Asamblea a Carondelet</span></button>
+          <button id="mode-quito" class="menu-button mode-choice"><strong>QUITO A PIE</strong><span>Recorre un poco de Quito</span></button>
+        </div>
+        <button id="mode-back" class="pixel-button secondary">VOLVER</button>
+      </div>
+    </section>
+
+    <section id="character-screen" class="game-screen character-screen" hidden aria-labelledby="roster-label">
+      <span class="frame-corners" aria-hidden="true"></span>
+      <h2 id="roster-label" class="screen-heading">ELIGE PERSONAJE</h2>
+      <div class="character-select">
+        <div class="roster" id="roster" aria-label="Personajes"></div>
+        <div class="character-preview pixel-panel" id="hero-preview">
+          <div class="preview-figure" id="hero-figure" aria-hidden="true">
+            <img src="assets/sprite-0.webp" id="hero-sprite" alt="" width="236" height="384">
+            <canvas id="hero-motion" width="256" height="240"></canvas>
+          </div>
+          <div class="preview-caption" aria-live="polite"><strong id="selected-name">Daniel Noboa</strong><span id="roster-note">ADN · PRECISIÓN</span></div>
+        </div>
+      </div>
+      <div class="character-actions">
+        <button id="home" class="pixel-button secondary">VOLVER</button>
+        <button id="play" class="pixel-button primary">EMPEZAR</button>
+      </div>
+    </section>
+
+    <section id="arena" class="game-screen arena" hidden aria-label="Partida">
+      <div class="match-top">
+        <div class="match-player"><img id="hud-portrait" alt=""><div><strong id="hud-name"></strong><div class="meter" id="meter" role="progressbar" aria-label="Energía" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
+        <div class="match-location"><strong id="hud-level"></strong><span id="hud-map-count"></span></div>
+        <div class="match-score"><span>PUNTOS</span><strong id="hud-score">000000</strong></div>
+        <button class="pixel-button pause" id="pause" aria-label="Pausar partida" title="Pausar partida"><span aria-hidden="true">Ⅱ</span><small>ESC</small></button>
+      </div>
+      <div class="screen">
+        <canvas id="game" width="960" height="480" tabindex="0" aria-label="Área del juego. Flechas para moverte, Espacio para saltar, J para golpear e I para un golpe ascendente."></canvas>
+        <button id="quito-interact" class="pixel-button primary quito-interact" aria-keyshortcuts="E" hidden></button>
+        <div class="level-prompt" id="level-prompt" hidden>
+          <div class="level-message" aria-live="polite"><strong id="level-result"></strong><span id="level-detail"></span></div>
+          <button class="pixel-button primary" id="advance-level" aria-keyshortcuts="Enter"></button>
+        </div>
+        <section id="story-dialogue" class="story-dialogue pixel-panel" hidden aria-label="Cinemática">
+          <div class="story-portrait" aria-hidden="true"><img id="story-portrait" alt=""></div>
+          <div class="story-lines" aria-live="polite" aria-atomic="true">
+            <strong id="story-speaker"></strong>
+            <p id="story-text"></p>
+          </div>
+          <div class="story-actions">
+            <button class="pixel-link" id="story-quest" hidden></button>
+            <button class="pixel-link" id="story-skip">SALTAR</button>
+            <button class="pixel-button primary" id="story-next" aria-keyshortcuts="Enter Space">SIGUIENTE</button>
+          </div>
+        </section>
+        <div id="end-screen" class="end-screen" hidden>
+          <div class="pixel-panel end-content" role="dialog" aria-labelledby="end-title">
+            <p class="panel-label" id="end-label"></p>
+            <h2 class="screen-heading" id="end-title"></h2>
+            <p id="end-text"></p>
+            <div id="end-actions" class="menu-actions">
+              <button id="end-primary" class="menu-button"></button>
+              <button id="pause-controls" class="menu-button" hidden>CONTROLES</button>
+              <button id="pause-sound" class="menu-button" aria-haspopup="dialog" hidden>SONIDO</button>
+              <button id="end-menu" class="menu-button">SALIR AL TÍTULO</button>
+            </div>
+            <p class="alert-keys" id="alert-keys" hidden><kbd>Enter</kbd> Ir ahora · <kbd>Esc</kbd> Volver al escenario</p>
+          </div>
+        </div>
+      </div>
+      <div class="touch-controls" id="touch" aria-label="Controles táctiles">
+        <div><button data-action="left" aria-label="Izquierda">◀</button><button data-action="right" aria-label="Derecha">▶</button></div>
+        <div><button data-action="jump" aria-label="Saltar">↑</button><button data-action="attack" aria-label="Golpear">J</button><button data-action="rise" aria-label="Golpe ascendente">I</button><button data-action="dash" aria-label="Esquivar">K</button><button data-action="special" aria-label="Especial">L</button></div>
+      </div>
+      <div class="match-bottom"><span id="hud-progress"></span><span class="coin-meter" id="hud-coins" hidden></span><span class="support-meter" id="hud-support" hidden></span><button id="quito-map" class="pixel-link" aria-keyshortcuts="M" aria-haspopup="dialog" hidden>MAPA <kbd>M</kbd></button><button id="quito-hour" class="pixel-link" aria-keyshortcuts="T" hidden></button><button id="quito-agility-stop" class="pixel-link" aria-keyshortcuts="Q" hidden></button><span class="focus-meter" id="focus-meter">ESPECIAL 0%</span></div>
+    </section>
+  </main>
+
+  <dialog id="quito-map-dialog" class="pixel-panel" aria-labelledby="quito-map-title">
+    <div class="dialog-head"><h2 id="quito-map-title" class="screen-heading">QUITO A PIE</h2><button class="pixel-button secondary close" aria-label="Cerrar mapa" data-close>VOLVER</button></div>
+    <p id="quito-map-location"></p>
+    <p id="quito-clock-copy"></p>
+    <section class="quito-quest-card" aria-labelledby="guitar-quest-title">
+      <div class="quito-quest-heading">
+        <h3 id="guitar-quest-title">La guitarra de La Ronda</h3>
+        <span id="guitar-quest-status"></span>
+      </div>
+      <p id="guitar-quest-objective"></p>
+      <div class="quito-passport" id="guitar-stamp">
+        <span class="quito-stamp-icon" aria-hidden="true"></span>
+        <div>
+          <span>Pasaporte quiteño</span>
+          <strong>Serenata de La Ronda</strong>
+          <small id="guitar-stamp-status"></small>
+        </div>
+      </div>
+    </section>
+    <details class="quito-map-section">
+      <summary><strong>Pasaporte quiteño</strong> · <span id="quito-seal-count"></span></summary>
+      <p id="quito-unlock-copy"></p>
+      <ul id="quito-seals" class="quito-seal-list"></ul>
+    </details>
+    <details class="quito-map-section">
+      <summary><strong>Actividades y rincones</strong></summary>
+      <p>De noche · Ritmo en La Ronda y cartas del cielo en el Observatorio.</p>
+      <p>De día · Banderines en el Cuadrángulo de la USFQ.</p>
+      <p id="quito-corner-clues"></p>
+    </details>
+    <details class="quito-map-section">
+      <summary><strong>Rivales nocturnos</strong></summary>
+      <ul id="quito-night-rivals" class="quito-routes"></ul>
+    </details>
+    <ul class="quito-routes">
+      <li>Plaza Grande ↔ García Moreno ↔ San Francisco ↔ Santo Domingo ↔ La Ronda ↔ Plaza Grande</li>
+      <li>Plaza Grande → Patio de Carondelet → Oficina, Gabinete y Salón Amarillo</li>
+      <li>Plaza Grande → Calle Espejo ↔ Plaza del Teatro ↔ San Blas</li>
+      <li>Calle Espejo → Artesanías · San Blas → Panadería</li>
+      <li>San Francisco → Calle Cuenca → Mercado</li>
+      <li>Santo Domingo → Taller de Boxeo</li>
+      <li>La Ronda → Pasaje → Café</li>
+      <li><strong>Metro.</strong> Entra por Plaza de San Francisco y acércate al tren para elegir destino.</li>
+      <li>La Alameda → Observatorio · El Ejido → Paseo de los artistas</li>
+      <li><strong>Asamblea Nacional.</strong> Desde El Ejido, sigue a la derecha por El Arbolito hasta la Plaza Juan Montalvo.</li>
+      <li>Palacio Legislativo → Vestíbulo → Tránsito Amaguaña → Mejía Lequerica → Pleno. Entra al Archivo-Biblioteca desde el vestíbulo.</li>
+      <li>La Carolina → Jardín Botánico · USFQ → Diego de Robles → Acceso peatonal → Cuadrángulo <small>(ruta ficticia de metro)</small></li>
+    </ul>
+    <dl class="controls-list">
+      <div><dt>Sol · Café</dt><dd id="quito-map-sol"></dd></div>
+      <div><dt>Mateo · Mercado</dt><dd id="quito-map-mateo"></dd></div>
+      <div><dt>Darío · Taller</dt><dd id="quito-map-dario"></dd></div>
+      <div><dt>Elisa · Panadería</dt><dd id="quito-map-elisa"></dd></div>
+      <div><dt>Tomás · Artesanías</dt><dd id="quito-map-tomas"></dd></div>
+      <div><dt>Maite · Observatorio</dt><dd id="quito-map-maite"></dd></div>
+      <div><dt>Julián · El Ejido</dt><dd id="quito-map-julian"></dd></div>
+      <div><dt>Lucía · Jardín Botánico</dt><dd id="quito-map-lucia"></dd></div>
+      <div><dt>Camila · USFQ</dt><dd id="quito-map-camila"></dd></div>
+    </dl>
+  </dialog>
+  <dialog id="quito-office-dialog" class="pixel-panel" aria-labelledby="quito-office-title">
+    <div class="dialog-head"><h2 id="quito-office-title" class="screen-heading">DESPACHO</h2><button class="pixel-button secondary close" aria-label="Cerrar despacho" data-close>VOLVER</button></div>
+    <nav class="office-tabs" aria-label="Muebles del despacho">
+      <button class="pixel-button secondary" id="office-tab-board" aria-pressed="true">TABLERO</button>
+      <button class="pixel-button secondary" id="office-tab-music" aria-pressed="false">DISCOS</button>
+      <button class="pixel-button secondary" id="office-tab-outfits" aria-pressed="false">TRAJES</button>
+    </nav>
+    <div id="quito-office-content" class="office-content"></div>
+  </dialog>
+  <dialog id="quito-activity-dialog" class="pixel-panel quito-activity-panel" aria-labelledby="quito-activity-title">
+    <div class="dialog-head"><h2 id="quito-activity-title" class="screen-heading"></h2><button class="pixel-button secondary close" aria-label="Salir de la actividad" data-close>VOLVER</button></div>
+    <p id="quito-activity-message"></p>
+    <p id="quito-activity-score" class="activity-score" aria-live="polite"></p>
+    <div id="quito-rhythm" class="rhythm-board" hidden>
+      <div class="rhythm-lane"><div class="rhythm-track" id="quito-rhythm-track-0" aria-hidden="true"></div><button class="pixel-button secondary" id="quito-rhythm-key-0" aria-label="Flecha izquierda">←</button></div>
+      <div class="rhythm-lane"><div class="rhythm-track" id="quito-rhythm-track-1" aria-hidden="true"></div><button class="pixel-button secondary" id="quito-rhythm-key-1" aria-label="Flecha abajo">↓</button></div>
+      <div class="rhythm-lane"><div class="rhythm-track" id="quito-rhythm-track-2" aria-hidden="true"></div><button class="pixel-button secondary" id="quito-rhythm-key-2" aria-label="Flecha arriba">↑</button></div>
+      <div class="rhythm-lane"><div class="rhythm-track" id="quito-rhythm-track-3" aria-hidden="true"></div><button class="pixel-button secondary" id="quito-rhythm-key-3" aria-label="Flecha derecha">→</button></div>
+    </div>
+    <div id="quito-sky" hidden><div class="sky-star-field" id="quito-star-field" aria-label="Carta de estrellas"></div></div>
+    <button class="pixel-button primary" id="quito-activity-start">EMPEZAR</button>
+  </dialog>
+  <dialog id="quito-metro-dialog" class="pixel-panel metro-panel" aria-labelledby="quito-metro-title">
+    <div class="dialog-head"><h2 id="quito-metro-title" class="screen-heading">ELIGE DESTINO</h2><button class="pixel-button secondary close" aria-label="Cerrar destinos" data-close>VOLVER</button></div>
+    <p id="metro-origin"></p>
+    <div class="menu-actions" aria-label="Paradas">
+      <button id="metro-to-sanfrancisco" class="menu-button mode-choice"><strong>San Francisco</strong><span>Centro Histórico</span></button>
+      <button id="metro-to-alameda" class="menu-button mode-choice"><strong>La Alameda</strong><span>Parque y Observatorio</span></button>
+      <button id="metro-to-ejido" class="menu-button mode-choice"><strong>El Ejido</strong><span>Asamblea Nacional y paseo de los artistas</span></button>
+      <button id="metro-to-carolina" class="menu-button mode-choice"><strong>La Carolina</strong><span>Parque y Jardín Botánico</span></button>
+      <button id="metro-to-usfq" class="menu-button mode-choice metro-fiction"><strong>USFQ · Cumbayá</strong><span>Ruta ficticia · Campus Santiago Gangotena</span></button>
+    </div>
+  </dialog>
+  <audio id="soundtrack" loop preload="none" aria-hidden="true"></audio>
+  <dialog id="sound-dialog" class="pixel-panel" aria-labelledby="sound-title">
+    <div class="dialog-head"><h2 id="sound-title" class="screen-heading">SONIDO</h2><button class="pixel-button secondary close" aria-label="Cerrar sonido" data-close>VOLVER</button></div>
+    <dl class="controls-list sound-list">
+      <div><dt>Música</dt><dd><button class="pixel-button secondary sound-toggle" id="music-toggle" aria-label="Música" aria-pressed="true">SÍ</button></dd></div>
+      <div><dt>Efectos</dt><dd><button class="pixel-button secondary sound-toggle" id="effects-toggle" aria-label="Efectos" aria-pressed="true">SÍ</button></dd></div>
+    </dl>
+    <p class="music-credit"><strong id="track-name"></strong><span id="track-style"></span></p>
+  </dialog>
+  <dialog id="controls-dialog" class="pixel-panel" aria-labelledby="controls-title">
+    <div class="dialog-head"><h2 id="controls-title" class="screen-heading">CONTROLES</h2><button class="pixel-button secondary close" aria-label="Cerrar controles" data-close>VOLVER</button></div>
+    <dl class="controls-list"><div><dt>Moverte</dt><dd><kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd></dd></div><div><dt>Saltar</dt><dd><kbd>Espacio</kbd> o <kbd>↑</kbd></dd></div><div><dt>Combo de tres golpes</dt><dd><kbd>J</kbd> <kbd>J</kbd> <kbd>J</kbd></dd></div><div><dt>Patada aérea</dt><dd><kbd>J</kbd> en el aire</dd></div><div><dt>Golpe ascendente</dt><dd><kbd>I</kbd> o <kbd>↑</kbd> + <kbd>J</kbd></dd></div><div><dt>Esquivar</dt><dd><kbd>K</kbd> o <kbd>Mayús</kbd></dd></div><div><dt>Usar especial al 100 %</dt><dd><kbd>L</kbd></dd></div><div><dt>Pausar</dt><dd><kbd>Esc</kbd> o <kbd>P</kbd></dd></div></dl>
+    <p class="move-list" id="move-list"></p>
+    <p>Salta sobre el mobiliario para recoger fichas y cargar el especial. Esquiva las bombas y recoge botiquines para recuperar energía.</p>
+    <p>En Quito a Pie, sigue las flechas del piso para cruzar a la siguiente calle. Pulsa <kbd>E</kbd> frente a una puerta o al tren para entrar, o cerca de una persona para hablar. Abre el mapa con <kbd>M</kbd>.</p>
+    <p>Pulsa <kbd>Enter</kbd> para avanzar cuando completes un escenario. Reúne todas las monedas de la campaña y vence a El Vigía para desbloquear Duelo.</p>
+  </dialog>
+  <dialog id="credits-dialog" class="pixel-panel" aria-labelledby="credits-title">
+    <div class="dialog-head"><h2 id="credits-title" class="screen-heading">CRÉDITOS</h2><button class="pixel-button secondary close" aria-label="Cerrar créditos" data-close>VOLVER</button></div>
+    <p><strong>Por: Sebas B. con Codex</strong></p>
+    <p>Sátira ficticia con personajes caricaturizados, rivales inventados e ilustraciones originales. Las siglas corresponden a agrupaciones asociadas a distintas etapas de sus carreras políticas. Las habilidades son parte del juego.</p>
+    <p>Banda sonora original inspirada en el pasillo, el sanjuanito, el albazo, el pasacalle, la bomba del Chota y la marimba de Esmeraldas.</p>
+    <p>Portada y Las Peñas · «Cumbia Chonera», versión karaoke de Don Medardo y Sus Players.</p>
+    <p>Modo Libre · Grabaciones aportadas para los ocho primeros escenarios.</p>
+    <p>Modo Historia · «Dottore 2nd Boss Theme (Beta V0.1)», a partir del archivo de audio adjunto.</p>
+    <p>Grabaciones de versiones anteriores.</p>
+    <ul class="sources">
+      <li><a href="https://commons.wikimedia.org/wiki/File:PasilloSinfonico3.ogg" target="_blank" rel="noopener noreferrer">Pasillo Sinfónico · Jorgevalverde</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Marimba_ecuatoriana.webm" target="_blank" rel="noopener noreferrer">Marimba ecuatoriana · KijadaStudio</a> · <a href="https://www.youtube.com/watch?v=xYHR6QdRonQ" target="_blank" rel="noopener noreferrer">YouTube original</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:No_Frills_Cumbia_(ISRC_USUAN1100275).mp3" target="_blank" rel="noopener noreferrer">No Frills Cumbia · Kevin MacLeod</a> · <a href="https://www.youtube.com/watch?v=eIRk7_p6PQI" target="_blank" rel="noopener noreferrer">YouTube</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Beachfront_Celebration_(ISRC_USUAN1200022).mp3" target="_blank" rel="noopener noreferrer">Beachfront Celebration · Kevin MacLeod</a> · <a href="https://www.youtube.com/watch?v=ieYY_34vgKk" target="_blank" rel="noopener noreferrer">YouTube</a> · <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a></li>
+    </ul>
+    <p>Capítulo final · «Bowser Battle Theme», de <em>Super Mario Galaxy</em>, a partir del archivo de audio adjunto.</p>
+    <p>Modo Historia · «Bowser Battle Theme» y «Enter Bowser Jr.!», de <em>Super Mario Galaxy</em>, y «Bowser Brawl», de <em>Super Mario Galaxy 2</em>.</p>
+    <p>Modo Historia · «Noki Bay» en las cinemáticas y «Boss Battle» en el combate contra El Regente, de <em>Super Mario Sunshine</em>.</p>
+    <p>Modo Duelo · «Enter Bowser Jr.!», de <em>Super Mario Galaxy</em>.</p>
+    <p>Quito a Pie · «Casino Delfino» y «Bianco Hills», de <em>Super Mario Sunshine</em>, en los locales. «Rosalina in the Observatory 1», de <em>Super Mario Galaxy</em>, en el Observatorio de Quito.</p>
+    <p>Calles y plazas de Quito a Pie · «Delfino Plaza», de <em>Super Mario Sunshine</em>.</p>
+    <p>Música de ambiente de Quito a Pie · «Life of Riley», «Sidewalk Shade», «Jazz Brunch», «Carefree», «Lobby Time», «Local Forecast – Elevator» y «Bossa Antigua», de <a href="https://incompetech.com/music/royalty-free/" target="_blank" rel="noopener noreferrer">Kevin MacLeod</a>. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+    <ul class="sources">
+      <li><a href="https://ich.unesco.org/es/RL/el-pasillo-canto-y-poesia-01702" target="_blank" rel="noopener noreferrer">UNESCO · El pasillo ecuatoriano</a></li>
+      <li><a href="https://www.patrimoniocultural.gob.ec/el-inpc-presentara-5-manifestaciones-del-patrimonio-cultural-del-ecuador-en-la-noche-de-las-ideas/" target="_blank" rel="noopener noreferrer">INPC · La bomba del Chota y la marimba</a></li>
+      <li><a href="https://youtu.be/e3m40CmLk0w" target="_blank" rel="noopener noreferrer">Video compartido como referencia</a></li>
+      <li><a href="https://www.asambleanacional.gob.ec/es/visitasguiadas" target="_blank" rel="noopener noreferrer">Asamblea Nacional · Palacio Legislativo</a></li>
+      <li><a href="https://protocolo.asambleanacional.gob.ec/?page_id=1063" target="_blank" rel="noopener noreferrer">Asamblea Nacional · Salones de eventos</a></li>
+      <li><a href="https://protocolo.asambleanacional.gob.ec/?page_id=2821" target="_blank" rel="noopener noreferrer">Asamblea Nacional · Arte y simbología</a></li>
+      <li><a href="https://archivo.asambleanacional.gob.ec/archivo-biblioteca-juan-leon-mera-de-la-funcion-legislativa" target="_blank" rel="noopener noreferrer">Asamblea Nacional · Archivo-Biblioteca Juan León Mera</a></li>
+      <li><a href="https://visitquito.ec/es/experiencias-culturales-en-la-ronda/" target="_blank" rel="noopener noreferrer">Quito Turismo · La Ronda</a></li>
+      <li><a href="https://pichinchaesturismo.com/es-ec/pichincha/quito/edificios/palacio-carondelet-afbem5mm3" target="_blank" rel="noopener noreferrer">Pichincha es Turismo · Palacio de Carondelet</a></li>
+      <li><a href="https://metrodequito.gob.ec/estaciones/" target="_blank" rel="noopener noreferrer">Metro de Quito · Estaciones de la Línea 1</a></li>
+      <li><a href="https://epmmop.quito.gob.ec/parque-la-alameda/" target="_blank" rel="noopener noreferrer">Municipio de Quito · Parque La Alameda</a></li>
+      <li><a href="https://epmmop.quito.gob.ec/el-ejido/" target="_blank" rel="noopener noreferrer">Municipio de Quito · Parque El Ejido</a></li>
+      <li><a href="https://jardinbotanicoquito.com/es/visitas/" target="_blank" rel="noopener noreferrer">Jardín Botánico de Quito · Parque La Carolina</a></li>
+      <li><a href="https://www.usfq.edu.ec/es/campus-life/campus-y-sedes/campus-santiago-gangotena-quito-cumbaya" target="_blank" rel="noopener noreferrer">USFQ · Campus Santiago Gangotena</a></li>
+      <li><a href="https://www.usfq.edu.ec/es/campus-life/campus-y-sedes/mapa-quito" target="_blank" rel="noopener noreferrer">USFQ · Mapa del campus en Cumbayá</a></li>
+      <li><a href="https://visitquito.ec/es/las-7-maravillas-del-mundo-de-quito-guia-para-tu-proxima-visita/" target="_blank" rel="noopener noreferrer">Visit Quito · Plaza Grande y El Panecillo</a></li>
+      <li><a href="https://mitaddelmundo.gob.ec/" target="_blank" rel="noopener noreferrer">Ciudad Mitad del Mundo</a></li>
+      <li><a href="https://guayaquil.gob.ec/santa-ana-360-atrae-visitantes-iconicas-galerias-arte-guayaquil/" target="_blank" rel="noopener noreferrer">Alcaldía de Guayaquil · Las Peñas</a></li>
+      <li><a href="https://www.cuenca.gob.ec/node/274" target="_blank" rel="noopener noreferrer">GAD Municipal de Cuenca · El Barranco</a></li>
+      <li><a href="https://historicomintur.produccion.gob.ec/el-quilotoa-destino-de-naturaleza-y-ruralidad/" target="_blank" rel="noopener noreferrer">Ministerio de Turismo · Quilotoa</a></li>
+      <li><a href="https://banos-ecuador.com/pailon-del-diablo/" target="_blank" rel="noopener noreferrer">Guía Oficial de Turismo de Baños · Pailón del Diablo</a></li>
+      <li><a href="https://galapagos.gob.ec/sendero-fue-ampliado-en-sitio-de-visita-de-santa-cruz/" target="_blank" rel="noopener noreferrer">Parque Nacional Galápagos · Bahía Tortuga</a></li>
+      <li><a href="https://www.cne.gob.ec/cne-proclamo-resultados-definitivos-de-la-primera-vuelta-de-las-elecciones-generales-2025/" target="_blank" rel="noopener noreferrer">CNE · Elecciones de 2025</a></li>
+      <li><a href="https://unctad.org/system/files/official-document/BioNote_RafaelCorreaDelgado_en.pdf" target="_blank" rel="noopener noreferrer">ONU Comercio y Desarrollo · Rafael Correa</a></li>
+      <li><a href="https://conaie.org/wp-content/uploads/2022/10/Infome-DESCA-pueblos-indigenas-y-protesta-CIDH.pdf" target="_blank" rel="noopener noreferrer">CONAIE · Referencia visual de Leónidas Iza</a></li>
+      <li><a href="https://www.cne.gob.ec/cne-proclama-resultados-definitivos-para-presidente-y-vicepresidente-del-ecuador/" target="_blank" rel="noopener noreferrer">CNE · Guillermo Lasso y la alianza CREO–PSC de 2021</a></li>
+      <li><a href="https://www.cne.gob.ec/download/elecciones-presidenciales-del-ecuador-1948-2017/" target="_blank" rel="noopener noreferrer">CNE · Archivo histórico de candidaturas presidenciales</a></li>
+      <li><a href="https://www.oas.org/sap/publications/1998/moe/ecuador/pbl_17_1998_spa.pdf" target="_blank" rel="noopener noreferrer">OEA · Candidatura de Rosalía Arteaga por MIRA en 1998</a></li>
+      <li><a href="https://www.cne.gob.ec/documents/Estadisticas/Publicaciones/Presidentes/12.%20lucio%20gutierrez%20borbua.pdf" target="_blank" rel="noopener noreferrer">CNE · Lucio Gutiérrez y Sociedad Patriótica</a></li>
+      <li><a href="https://github.com/eifetx/Pixelify-Sans" target="_blank" rel="noopener noreferrer">Tipografía Pixelify Sans · Licencia SIL OFL</a></li>
+    </ul>
+  </dialog>
+</body>
+</html>
