@@ -781,7 +781,11 @@ function openModes(selected='mode-free') {
 }
 
 function openRoster(mode = 'campaign') {
-  if (mode.startsWith('duel-') && !duelUnlocked()) { tone('alert'); return; }
+  if (mode.startsWith('duel-') && !duelUnlocked()) {
+    $('duel-lock-dialog').showModal();
+    tone('alert');
+    return;
+  }
   selectionMode = mode;
   showScreen('characters');
   showSelection();
@@ -1136,8 +1140,10 @@ function menu() {
   hideStoryScene();
   showScreen('title');
   showSelection();
-  $('title-duel').setAttribute('aria-disabled',String(!duelUnlocked()));
-  $('duel-progress').textContent = duelUnlocked() ? 'DUELO DESBLOQUEADO' :
+  const canDuel = duelUnlocked();
+  $('title-duel').toggleAttribute('data-locked',!canDuel);
+  $('title-duel').setAttribute('aria-haspopup',canDuel ? 'false' : 'dialog');
+  $('duel-progress').textContent = canDuel ? 'DUELO DESBLOQUEADO' :
     `${collection.coins.size}/${coinIds.size} monedas · Vigía ${collection.boss?'vencido':'pendiente'}`;
   $('title-play').focus({ preventScroll:true });
 }
@@ -3607,7 +3613,7 @@ for (const [trigger,dialogId] of [['help','controls-dialog'],['pause-controls','
   $(trigger).addEventListener('click',() => $(dialogId).showModal());
 }
 for (const dialog of [$('controls-dialog'),$('sound-dialog'),$('credits-dialog'),$('quito-map-dialog'),$('quito-metro-dialog'),
-  $('quito-office-dialog'),$('quito-activity-dialog')]) {
+  $('quito-office-dialog'),$('quito-activity-dialog'),$('duel-lock-dialog')]) {
   dialog.querySelector('[data-close]').addEventListener('click',() => dialog.close());
   dialog.addEventListener('click',event => { if (event.target === dialog) dialog.close(); });
 }
