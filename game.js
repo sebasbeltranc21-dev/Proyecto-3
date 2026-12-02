@@ -498,6 +498,8 @@ const duelRetreatBeat = .14;
 const duelWipeTime = .28;
 const duelRevealTime = .32;
 const medkitLandingTime = .38;
+const knockoutFallTime = motionReduced ? .33 : .62;
+const knockoutHoldTime = motionReduced ? .18 : .32;
 const stageCoins = stages.map((stage,index) => stage.blocks.flatMap(([x,y,w],block) =>
   [.25,.5,.75].map((part,slot) => ({ id:`${index}/${block}/${slot}`,x:x+w*part,y:y-34 }))));
 const coinIds = new Set(stageCoins.flat().map(coin => coin.id));
@@ -534,6 +536,7 @@ const furnitureSheets = stages.slice(0,alertStage+1).map((_, index) => loadImage
 const sprites = Object.fromEntries([...spriteIds].map(id => [id,loadImage(`sprite-${id}.webp`)]));
 const combatSheets = characters.map(character => loadImage(`combat-${character.art}.webp`));
 const motionSheets = Object.fromEntries([...spriteIds].map(id => [id,loadImage(`motion-${id}.webp`)]));
+const knockoutSheets = Object.fromEntries([0,1,2,3,8,9,10,11,18,20,21,22].map(id => [id,loadImage(`knockout-${id}.webp`)]));
 const supportSheets = [loadImage('support-0.webp'),loadImage('support-1.webp')];
 const tintedSupportSheets = supportSheets.map(() => new Map());
 const bossActionSheet = loadImage('boss-actions.webp');
@@ -613,7 +616,7 @@ function syncMusic(restart = false) {
   if (restart && loadedTrack === file) music.currentTime = 0;
   const activity = state?.quito?.activity;
   if (!soundUnlocked || !musicEnabled || document.hidden || (activity?.id==='rhythm' && activity.mode==='play') ||
-      (state && !['playing','story-scene','quito-talk'].includes(state.status))) {
+      (state && !['playing','story-scene','quito-talk','knockout'].includes(state.status))) {
     if (!music.paused) music.pause();
     return;
   }
@@ -1107,8 +1110,8 @@ function startMatch(score = 0, opponent = null, story = null, quito = null) {
   const medkits = (quito && !challenger ? [] : stage.medkits ?? []).map(([x,floor]) => ({ x,y:floor-22,used:false }));
   const kitDrops = stage.kitDrops ? { nextAt:stage.duel ? Infinity : stage.kitDrops.first, nextPad:0, active:null } : null;
   state = { stage, character, opponent, quito, mode:quito?'quito':versus?'duel':story?'story':'campaign', score:score+tokens.filter(token=>token.used).length*20, startScore:score, platforms, walls, surfaces, rivals, tokens, medkits, kitDrops,
-    bombs:[], sweeps:[], projectiles:[], effects:[], particles:[], clock:0, camera:0, status:story?'story-scene':'playing', combo:0, comboLeft:0, notice:'', noticeTime:0, shake:0, freeze:0, resultAge:0, duelStarted:false, bossDefeatedAt:null, exitArmed:true, exitRewarded:false,
-    duelEscape:null, duelArrivalUntil:0,
+    bombs:[], sweeps:[], projectiles:[], effects:[], particles:[], clock:0, camera:0, status:story?'story-scene':'playing', combo:0, comboLeft:0, notice:'', noticeTime:0, shake:0, freeze:0, resultAge:0, duelStarted:false, exitArmed:true, exitRewarded:false,
+    duelEscape:null, duelArrivalUntil:0, knockout:null,
     storyIndex:story?.index,storyScene:null,storyRevealUntil:0,storyClearAt:null,
     player:{ x:quito?.x ?? (versus?245:128),y:FLOOR,vx:0,vy:0,face:1,hp:story?.player?.hp ?? 100,focus:story?.player?.focus ?? (versus?50:0),grounded:true, wall:0, coyote:0, jumpBuffer:0, jumpAge:0, dash:0,dashWait:0,dashBuffer:0,inv:0,airLock:0, hurt:0, airborneStrike:false, strike:null, buffer:null, chain:-1, chainUntil:0, walking:false, stride:0, landing:0 } };
   if (quito) state.camera = clamp(state.player.x-335,0,stage.end-W+100);
@@ -1317,6 +1320,69 @@ function effect(x,y,text,color,kind='text', face=1) {
   state.effects.push({x,y,text,color,kind,face,life:total,total});
 }
 
+function beginKnockout(actor, direction) {
+  const { stage,duelStarted } = state;
+  const surface = surfaceBelow(actor.x,actor.y,8);
+  const arena = duelStarted ? stage.duel : null;
+  const left = surface?.x ?? arena?.left ?? 24;
+  const right = surface ? surface.x+surface.w : arena?.right ?? stage.end+30;
+  const fallDirection = Math.sign(direction) || -actor.face;
+  const targetX = clamp(actor.x+fallDirection*(motionReduced ? 10 : 38),Math.min(left,actor.x),Math.max(right,actor.x));
+  actor.defeat = { age:0, x:actor.x, y:actor.y, targetX, floor:surface?.y ?? FLOOR, direction:fallDirection };
+  actor.walking = false;
+  actor.ready = false;
+  state.knockout = actor;
+  state.status = 'knockout';
+  clearInput();
+  setArenaControls(false);
+}
+
+function updateKnockout(dt) {
+  if (state.freeze > 0) { state.freeze -= dt; return; }
+  const { knockout:actor, player } = state;
+  const { defeat } = actor;
+  const previousAge = defeat.age;
+  defeat.age += dt;
+  state.clock += dt;
+  state.shake = Math.max(0,state.shake-dt);
+  state.noticeTime -= dt;
+  updateEffects(dt);
+  if (actor!==player) {
+    const strike = player.strike;
+    if (strike) {
+      strike.time += dt;
+      if (strike.time>=strike.end) player.strike = null;
+    }
+    movePlayer(dt);
+  }
+  const progress = Math.min(1,defeat.age/knockoutFallTime);
+  const lift = motionReduced ? 0 : 23*Math.sin(progress*Math.PI);
+  actor.x = defeat.x+(defeat.targetX-defeat.x)*(1-(1-progress)**2);
+  actor.y = defeat.floor+(defeat.y-defeat.floor)*(1-progress**2)-lift;
+  const screenX = clamp(actor.x-state.camera,96,W-96);
+  const cameraTarget = clamp(actor.x-screenX,0,state.stage.end-W+100);
+  state.camera += (cameraTarget-state.camera)*Math.min(1,dt*10);
+  if (previousAge<knockoutFallTime && progress===1) {
+    const color = actor===player ? state.character.color : actor.color;
+    effect(actor.x,actor.y-2,'',color,'dust',defeat.direction);
+    if (!motionReduced) burst(actor.x,actor.y-4,color,7);
+  }
+  if (defeat.age < knockoutFallTime+knockoutHoldTime) return;
+  state.knockout = null;
+  if (actor===player) {
+    if (state.mode==='duel') showAdvance('DUELO PERDIDO',`${state.rivals[0].card.name} gana esta ronda.`,'REVANCHA',false);
+    else overlay('loss');
+  } else if (state.quito?.challenge) {
+    finishQuitoChallenge();
+  } else if (state.mode==='duel') {
+    finishDuel();
+  } else if (state.mode==='campaign') {
+    finishLevel();
+  } else {
+    resume();
+  }
+}
+
 function scoreHit(rival, strike) {
   const { player, character } = state;
   const { move, kind, face } = strike;
@@ -1349,7 +1415,6 @@ function scoreHit(rival, strike) {
     state.score += 95;
     player.hp = Math.min(100,player.hp + (state.stage.gang ? 2 : 7));
     if (rival.boss) {
-      state.bossDefeatedAt = state.clock;
       state.kitDrops.active = null;
       rival.slam = null;
       rival.attack = null;
@@ -1359,6 +1424,7 @@ function scoreHit(rival, strike) {
       state.score += 600;
     }
     tone('point');
+    if (rival.boss || rival.card || rival.assemblyLeader || state.quito?.challenge) beginKnockout(rival,face);
   } else if (phaseFloor && rival.hp === phaseFloor) {
     if (rival.boss) shiftBossPhase(rival);
     else beginDuelEscape(rival);
@@ -1567,6 +1633,7 @@ function advanceStrike(dt) {
     strike.hits.add(rival);
     scoreHit(rival,strike);
     publicStatus();
+    if (state.status!=='playing') return;
   }
 }
 
@@ -1618,10 +1685,7 @@ function drain(amount, direction) {
   effect(player.x,player.y-51,'quick','#ffadbc','impact',direction);
   impactSound(amount>=16);
   publicStatus();
-  if (!player.hp) {
-    if (state.mode === 'duel') showAdvance('DUELO PERDIDO',`${state.rivals[0].card.name} gana esta ronda.`,'REVANCHA',false);
-    else overlay('loss');
-  }
+  if (!player.hp) beginKnockout(player,direction);
 }
 
 function movePlayer(dt) {
@@ -1806,6 +1870,8 @@ function pursueAcrossSurfaces(rival, player, speed, dt) {
 function updateRivals(dt) {
   const { player,rivals,clock } = state;
   for (const rival of rivals) {
+    if (state.status!=='playing') break;
+    if (rival.defeat) continue;
     if (rival.done) rival.fade -= dt;
     rival.hit -= dt;
     rival.flash -= dt;
@@ -2090,7 +2156,7 @@ function takeMedkit(kit, amount) {
 
 function updateMedkitDrop() {
   const { kitDrops:drops, stage, clock, player, rivals } = state;
-  if (!drops || state.bossDefeatedAt!==null) return;
+  if (!drops) return;
   const { pads,interval,lifetime,heal } = stage.kitDrops;
   const kit = drops.active;
   if (kit) {
@@ -2164,7 +2230,7 @@ function updateProjectiles(dt) {
         pulse.life = 0;
         scoreHit(rival,{ move:duelSpecialImpact,kind:'special',face:Math.sign(pulse.vx) });
         publicStatus();
-        if (duelWon() || storyWaveWon()) break;
+        if (state.status!=='playing' || duelWon() || storyWaveWon()) break;
       }
     } else if (Math.abs(pulse.x-player.x)<22 && Math.abs(pulse.y-(player.y-46))<33) {
       pulse.life = 0;
@@ -2188,6 +2254,7 @@ function updateEffects(dt) {
 }
 
 function update(dt) {
+  if (state?.status === 'knockout') { updateKnockout(dt); return; }
   if (state?.status !== 'playing') return;
   const { player,stage } = state;
   if (state.quito && shownDialog()) return;
@@ -2208,6 +2275,7 @@ function update(dt) {
   if (state.duelEscape) { updateDuelEscape(dt); return; }
   movePlayer(dt);
   advanceStrike(dt);
+  if (state.status !== 'playing') return;
   if (state.quito?.agility) {
     updateQuitoAgility(dt);
     return;
@@ -2265,9 +2333,7 @@ function update(dt) {
     if (duelWon()) finishDuel();
   } else if (state.mode === 'story') {
     if (storyWaveWon()) finishStoryWave(dt);
-  } else if (stage.duel) {
-    if (state.bossDefeatedAt !== null && state.clock-state.bossDefeatedAt > .70) finishLevel();
-  } else if (state.exitArmed && player.x > stage.end-25) {
+  } else if (!stage.duel && state.exitArmed && player.x > stage.end-25) {
     const remaining = state.rivals.filter(rival => !rival.done).length;
     if (!remaining) finishLevel();
     else announce(stage.gang ? `Rivales pendientes: ${remaining}.` : `Te ${remaining === 1 ? 'queda 1 rival' : `quedan ${remaining} rivales`} por responder.`);
@@ -2534,7 +2600,7 @@ function scenery() {
     rect(end-43,FLOOR-94,90,94,open ? '#ffe18439' : '#16102379');
     label(open ? 'SALIDA' : stage.gang ? 'MUELLE' : 'DEBATE',end,FLOOR-103,color,14);
   }
-  if (stage.duel && state.duelStarted && state.bossDefeatedAt === null) {
+  if (stage.duel && state.duelStarted && !state.rivals[0].done) {
     for (const x of [stage.duel.left,stage.duel.right]) {
       if (!visible(x)) continue;
       rect(x-5,FLOOR-126,10,126,'#302439');
@@ -2605,19 +2671,51 @@ function supportCostume(actor) {
   return sheet;
 }
 
+function actorMotionScale(actor,isPlayer) {
+  return isPlayer ? .52 : actor.card || actor.assemblyLeader ? .57 : actor.boss ? .67 : .445;
+}
+
 function drawLocomotion(actor,isPlayer,sheet) {
   if (sheet.complete===false || !(sheet.naturalWidth ?? sheet.width)) return false;
   const pose = locomotionPose(actor,isPlayer);
   const breathing = !motionReduced && (pose===motion.idle || pose===motion.alert);
   const step = pose<4;
   const offset = step && pose%2 ? -2 : 0;
-  const scale = isPlayer ? .52 : actor.card || actor.assemblyLeader ? .57 : actor.boss ? .67 : .445;
+  const scale = actorMotionScale(actor,isPlayer);
   let sy = breathing ? 1+Math.sin(state.clock*7+(actor.phase ?? 0))*.028 : 1;
   if (!isPlayer && pose===motion.brace) sy -= Math.min(.12,Math.max(0,.27-actor.windup)*.45);
   if (pose===motion.land) sy = .93+(1-clamp(actor.landing/.16,0,1))*.07;
   const recoil = !isPlayer && pose===motion.react ? -Math.round(Math.max(0,actor.hit)*18) : 0;
   drawPose(sheet,pose,recoil,offset,1,sy,scale);
   return true;
+}
+
+function drawDefeatPose(actor,img,isPlayer,face,height) {
+  const { age,direction } = actor.defeat;
+  const progress = Math.min(1,age/knockoutFallTime);
+  const art = isPlayer ? state.character.art : actor.sprite;
+  const scale = actorMotionScale(actor,isPlayer);
+  const knockoutSheet = knockoutSheets[art];
+  if (knockoutSheet?.complete && knockoutSheet.naturalWidth) {
+    const frame = motionReduced ? (progress<.60 ? 0 : 3) : progress<.19 ? 0 : progress<.48 ? 1 : progress<.84 ? 2 : 3;
+    drawPose(isPlayer ? quitoOutfitSheet(knockoutSheet) : knockoutSheet,frame,0,0,1,1,scale);
+    return;
+  }
+
+  const fall = clamp((progress-.10)/.90,0,1);
+  const tilt = Math.PI*.48*(motionReduced ? Number(progress>=.60) : fall**1.45);
+  const pivot = 93*scale;
+  ctx.translate(0,-Math.round(pivot*Math.cos(tilt)+69*scale*Math.sin(tilt)));
+  ctx.rotate(tilt*direction*face);
+  const source = motionSheets[art];
+  const sheet = isPlayer ? quitoOutfitSheet(source) : source;
+  if (sheet?.complete!==false && (sheet?.naturalWidth ?? sheet?.width)) {
+    const pose = progress<.21 || progress>=1 ? motion.react : progress<.48 ? motion.brace : motion.fall;
+    drawPose(sheet,pose,0,pivot,1,1,scale);
+  } else {
+    const width = height*img.naturalWidth/img.naturalHeight;
+    ctx.drawImage(img,-width/2,pivot-height,width,height);
+  }
 }
 
 function playerPose(actor) {
@@ -2628,11 +2726,6 @@ function playerPose(actor) {
   if (ready && ['clear','alert'].includes(state.status)) {
     const leap = motionReduced ? 0 : 23*Math.sin(Math.min(1,state.resultAge/.59)*Math.PI);
     drawPose(movementSheet,state.resultAge<.76 ? motion.gesture : motion.alert,0,-leap);
-    return true;
-  }
-  if (ready && ['loss','duel-loss'].includes(state.status) && state.resultAge>.18) {
-    const breath = motionReduced ? 0 : Math.sin(state.resultAge*7)*.025;
-    drawPose(movementSheet,motion.land,-7,0,1.02,.93+breath);
     return true;
   }
   if (actor.hurt > .045) {
@@ -2761,7 +2854,7 @@ function drawSprite(actor,img,isPlayer) {
   if (actor.entry && state.clock<actor.entry.startsAt) return;
   if (!visible(actor.x) || !img.complete || !img.naturalWidth) return;
   const height = isPlayer ? 105 : actor.boss ? 134 : actor.assemblyLeader ? 106 : 89;
-  const opacity = !isPlayer && actor.done ? clamp(actor.fade/.45,0,1) : 1;
+  const opacity = !isPlayer && actor.done && !actor.defeat ? clamp(actor.fade/.45,0,1) : 1;
   if (opacity <= 0) return;
   const shadowY = surfaceBelow(actor.x,actor.y,8)?.y ?? FLOOR;
   const proximity = clamp(1-(shadowY-actor.y)/240,.38,1);
@@ -2770,15 +2863,21 @@ function drawSprite(actor,img,isPlayer) {
   ctx.globalAlpha = opacity;
   ctx.save();
   ctx.translate(Math.round(actor.x),Math.round(actor.y));
-  const face = isPlayer ? actor.strike?.face || (!actor.grounded && actor.vy>0 && actor.wall) || actor.face : actor.duelMove?.face ?? actor.face;
+  const face = actor.defeat ? -actor.defeat.direction :
+    isPlayer ? actor.strike?.face || (!actor.grounded && actor.vy>0 && actor.wall) || actor.face : actor.duelMove?.face ?? actor.face;
   ctx.scale(face,1);
-  if ((isPlayer && actor.hurt>.24) || (!isPlayer && actor.flash>0)) ctx.filter = motionReduced ? 'brightness(1.25)' : 'brightness(1.85) saturate(.65)';
-  const drawn = isPlayer ? playerPose(actor) : (actor.card && duelRivalPose(actor)) ||
-    (actor.boss && drawBossAction(actor)) || drawLocomotion(actor,false,supportCostume(actor) ?? motionSheets[actor.sprite]);
-  if (!drawn) {
-    const width = height*img.naturalWidth/img.naturalHeight;
-    const rise = Math.round(Math.sin(state.clock*(actor.walking?17:6))*2);
-    ctx.drawImage(img,-width/2,-height+rise,width,height-rise);
+  const hitFlash = actor.defeat ? !motionReduced && actor.defeat.age<.065 : isPlayer ? actor.hurt>.24 : actor.flash>0;
+  if (hitFlash) ctx.filter = motionReduced ? 'brightness(1.25)' : 'brightness(1.85) saturate(.65)';
+  if (actor.defeat) {
+    drawDefeatPose(actor,img,isPlayer,face,height);
+  } else {
+    const drawn = isPlayer ? playerPose(actor) : (actor.card && duelRivalPose(actor)) ||
+      (actor.boss && drawBossAction(actor)) || drawLocomotion(actor,false,supportCostume(actor) ?? motionSheets[actor.sprite]);
+    if (!drawn) {
+      const width = height*img.naturalWidth/img.naturalHeight;
+      const rise = Math.round(Math.sin(state.clock*(actor.walking?17:6))*2);
+      ctx.drawImage(img,-width/2,-height+rise,width,height-rise);
+    }
   }
   ctx.restore();
   if (!isPlayer && !actor.done && !actor.boss && !actor.card && !actor.assemblyLeader) {
@@ -3442,8 +3541,8 @@ function frame(now) {
   last = now;
   if (!state) {
     if (currentScreen==='characters') drawHero(now);
-  } else if (state.status==='playing') {
-    updateQuitoRhythm(dt);
+  } else if (state.status==='playing' || (state.status==='knockout' && !document.hidden)) {
+    if (state.status==='playing') updateQuitoRhythm(dt);
     update(dt);
     draw();
   }
@@ -3515,6 +3614,7 @@ window.addEventListener('keydown', (event) => {
   if (event.code !== 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) unlockSound(event);
   if (shownDialog()) return;
   if (!state) { menuKey(event); return; }
+  if (state.status==='knockout') return;
   if (state.status==='quito-talk') {
     if (event.code==='Escape' || (['Enter','NumpadEnter','Space'].includes(event.code) &&
         event.target!==$('story-skip') && event.target!==$('story-quest'))) {
