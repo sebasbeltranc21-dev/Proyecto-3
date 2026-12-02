@@ -3245,8 +3245,14 @@ function drawQuito() {
 }
 
 function drawAuthorCredit() {
-  rect(W-158,H-27,148,22,'#1e1635e6');
-  label('Por Sebas B.',W-17,H-16,'#f9e4c8',16,'right');
+  const text = 'Por Sebas B.';
+  const size = 16;
+  const padding = 7;
+  ctx.font = `700 ${size}px "Pixel UI", Consolas, monospace`;
+  const width = Math.ceil(ctx.measureText(text).width)+padding*2;
+  const right = W-10;
+  rect(right-width,H-27,width,22,'#1e1635e6');
+  label(text,right-padding,H-16,'#f9e4c8',size,'right');
 }
 
 function draw() {
