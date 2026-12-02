@@ -1,5 +1,7 @@
 # Ecuador a Puño Limpio
 
+**Por: Sebas B. con Codex**
+
 Arcade en pixel art con cuatro modos. Recorre Ecuador en Modo Libre, sigue la historia de la Asamblea a Carondelet, enfréntate a rivales en Duelo o explora la ciudad en Quito a Pie.
 
 ## Cómo jugar
@@ -16,6 +18,6 @@ En la pantalla de inicio, pulsa **Jugar** para elegir un modo o **Controles** pa
 
 ## Créditos
 
-**Por: Sebas B. con Codex**
+© 2026 Sebas B. Derechos reservados sobre sus aportes originales. Los materiales de terceros conservan sus derechos y licencias.
 
 El menú **Créditos** del juego recoge las atribuciones de las pistas musicales, sus licencias cuando se indican y las referencias de los escenarios.

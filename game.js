@@ -3244,9 +3244,18 @@ function drawQuito() {
   else if (!quito.talk && guitarQuest[quitoProgress.guitar].contact===id) drawGuitarMarker(x+stepX,FLOOR-124);
 }
 
+function drawAuthorCredit() {
+  rect(W-158,H-27,148,22,'#1e1635e6');
+  label('Por Sebas B.',W-17,H-16,'#f9e4c8',16,'right');
+}
+
 function draw() {
   if (!state) return;
-  if (state.storyScene) { drawStoryScene(); return; }
+  if (state.storyScene) {
+    drawStoryScene();
+    drawAuthorCredit();
+    return;
+  }
   ctx.imageSmoothingEnabled = false;
   const shake = !motionReduced && state.shake>0 ? Math.round(Math.sin(state.clock*134)*Math.min(7,state.shake*24)) : 0;
   const worldOffset = -Math.round(state.camera)+shake;
@@ -3317,6 +3326,7 @@ function draw() {
   if (state.duelEscape || state.duelArrivalUntil>clock) drawDuelWipe();
   if (state.storyRevealUntil>clock) drawSceneWipe((state.storyRevealUntil-clock)/.32);
   if (state.storyClearAt!==null) drawSceneWipe((clock-state.storyClearAt-.33)/.29);
+  drawAuthorCredit();
 }
 
 function drawDuelWipe() {

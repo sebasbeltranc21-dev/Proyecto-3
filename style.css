@@ -170,6 +170,9 @@ p, h1, h2, dl, dd { margin: 0; }
   color: #ead2ba;
 }
 .title-credit {
+  padding: 3px 7px;
+  border-left: 2px solid var(--gold);
+  background: #1e1635e6;
   color: #fff1cd;
   font: 700 clamp(11px,1.5cqw,16px)/1.2 var(--ui-font);
   text-shadow: 1px 2px #171027;
@@ -624,6 +627,8 @@ dialog::backdrop { background: #100b26ca; }
 .sources { padding-left: 18px; line-height: 1.7; }
 .sources a { color: #f0d4fe; }
 .sources a:hover { color: #ffdf98; }
+.credits-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.credits-links a { text-decoration: none; }
 
 @media (pointer:coarse), (max-width:640px) {
   .touch-controls { display: flex; }
