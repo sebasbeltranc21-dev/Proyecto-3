@@ -184,6 +184,21 @@ function quitoAtlasDetail() {
       story.append(extra);
     }
   }
+  const collection = quitoSeals();
+  const count = collection.filter(seal=>seal.earned).length;
+  const localSeals = collection.filter(seal=>(seal.room===id || seal.id===room.local?.[0]) &&
+    (seal.earned || !(seal.requires>count)));
+  if (localSeals.length) {
+    const seals = quitoRow('ul','','quito-atlas-place-seals');
+    for (const seal of localSeals) {
+      const entry = document.createElement('li');
+      const copy = document.createElement('div');
+      copy.append(quitoRow('strong',seal.title),quitoRow('small',seal.earned?'Obtenido':'Pendiente'));
+      entry.append(quitoSealArt(seal.id,seal.earned),copy);
+      seals.append(entry);
+    }
+    story.append(quitoRow('h4','SELLOS DEL LUGAR'),seals);
+  }
   const walk = quitoAtlasConnections(id).filter(step=>step.direction!=='metro');
   if (walk.length) {
     const links = quitoRow('div','','quito-atlas-filters');
@@ -254,40 +269,43 @@ function quitoAtlasMissions(type) {
       const guitar = quitoProgress.guitar;
       const pickup = quitoProgress.errand;
       return [
-        {title:'La guitarra de La Ronda',room:{new:'cafe',market:'mercado',craft:'artesania',pickup:'pasaje',return:'cafe',complete:'cafe'}[guitar],
+        {id:'guitar',title:'La guitarra de La Ronda',room:{new:'cafe',market:'mercado',craft:'artesania',pickup:'pasaje',return:'cafe',complete:'cafe'}[guitar],
           note:guitarQuest[guitar].objective,status:guitar==='complete'?'Completado':'Encargo'},
-        {title:'El cajón de San Francisco',room:pickup==='asked'?'sanfrancisco':'mercado',
+        {id:'errand',title:'El cajón de San Francisco',room:pickup==='asked'?'sanfrancisco':'mercado',
           note:{new:'Habla con Mateo en el mercado.',asked:'Busca el cajón encima de las cajas en la Plaza de San Francisco.',
             found:'Devuelve el cajón a Mateo en el mercado.',delivered:'El cajón volvió a manos de Mateo.'}[pickup],
           status:pickup==='delivered'?'Completado':'Encargo'},
       ];
     },
-    minijuegos:()=>Object.entries(quitoGames).map(([id,item])=>({title:item.title,room:item.room,note:item.instruction,
+    minijuegos:()=>Object.entries(quitoGames).map(([id,item])=>({id,title:item.title,room:item.room,note:item.instruction,
       status:quitoProgress.games.includes(id)?'Completado':hour(item.phase)})),
-    rincones:()=>Object.entries(quitoCorners).map(([id,item])=>({title:item.title,room:item.room,note:item.clue,
+    rincones:()=>Object.entries(quitoCorners).map(([id,item])=>({id,title:item.title,room:item.room,note:item.clue,
       status:quitoProgress.corners.includes(id)?'Sello obtenido':hour(item.phase)})),
     retos:()=>{
       const count = quitoSealCount();
       return Object.entries(quitoCast).filter(([,person])=>person.hp).map(([id,person])=>{
-        if (person.seal>count) return {title:'Duelo secreto',status:`Se desbloquea con ${person.seal} sellos`};
+        if (person.seal>count && !quitoProgress.wins.includes(id)) return {id:'locked',title:'Duelo secreto',status:`Se desbloquea con ${person.seal} sellos`};
         const room = person.room ?? Object.keys(quitoRooms).find(key=>quitoRooms[key].local?.[0]===id);
         const status = quitoProgress.wins.includes(id) ? 'Superado' : person.room ? 'De noche' :
           id==='mateo' && quitoProgress.errand!=='delivered' ? 'Completa el encargo del cajón' : 'Disponible';
-        return {title:`${person.name} · ${person.title}`,room,status};
+        return {id,title:`${person.name} · ${person.title}`,room,status};
       });
     },
   };
-  $('quito-atlas-missions').replaceChildren(...group[type]().map(({title,room,status,note})=>{
+  const earned = new Set(quitoSeals().filter(seal=>seal.earned).map(seal=>seal.id));
+  $('quito-atlas-missions').replaceChildren(...group[type]().map(({id,title,room,status,note})=>{
     const card = room ? quitoAtlasButton('','quito-atlas-card') : quitoRow('article','','quito-atlas-card');
     const copy = quitoRow('div','','quito-atlas-mission-copy');
     copy.append(quitoRow('small',status),quitoRow('strong',title));
     if (note) copy.append(quitoRow('p',note));
+    const picture = quitoRow('div','','quito-atlas-mission-art');
     if (room) {
-      card.append(quitoAtlasImage(room));
+      picture.append(quitoAtlasImage(room));
       copy.append(quitoRow('span',quitoRooms[room].name,'quito-atlas-mission-location'));
       card.addEventListener('click',()=>selectQuitoAtlasPlace(room,true));
     }
-    card.append(copy);
+    picture.append(quitoSealArt(id,earned.has(id)));
+    card.append(picture,copy);
     return card;
   }));
 }

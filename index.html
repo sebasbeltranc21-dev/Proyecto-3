@@ -90,7 +90,7 @@
         <canvas id="game" width="960" height="480" tabindex="0" aria-label="Área del juego. Flechas para moverte, Espacio para saltar, J para golpear e I para un golpe ascendente."></canvas>
         <button id="quito-interact" class="pixel-button primary quito-interact" aria-keyshortcuts="E" hidden></button>
         <div class="level-prompt" id="level-prompt" hidden>
-          <div class="level-message" aria-live="polite"><strong id="level-result"></strong><span id="level-detail"></span></div>
+          <div class="level-message" aria-live="polite"><strong id="level-result"></strong><span id="level-detail"></span><div id="quito-level-seal" class="quito-seal-result" hidden></div></div>
           <button class="pixel-button primary" id="advance-level" aria-keyshortcuts="Enter"></button>
         </div>
         <section id="story-dialogue" class="story-dialogue pixel-panel" hidden aria-label="Cinemática">
@@ -98,6 +98,7 @@
           <div class="story-lines" aria-live="polite" aria-atomic="true">
             <strong id="story-speaker"></strong>
             <p id="story-text"></p>
+            <div id="quito-talk-seal" class="quito-seal-result" hidden></div>
           </div>
           <div class="story-actions">
             <button class="pixel-link" id="story-quest" hidden></button>
@@ -157,6 +158,7 @@
     </section>
     <section id="atlas-pasaporte" class="quito-atlas-scroll" aria-label="Pasaporte" hidden>
       <div class="quito-atlas-pass">
+        <span id="quito-pass-cover"></span>
         <div><h3>Pasaporte quiteño</h3><p id="quito-unlock-copy"></p></div>
         <strong id="quito-seal-count"></strong>
         <progress id="quito-seal-progress" aria-label="Sellos del pasaporte"></progress>
@@ -176,6 +178,7 @@
   <dialog id="quito-activity-dialog" class="pixel-panel quito-activity-panel" aria-labelledby="quito-activity-title">
     <div class="dialog-head"><h2 id="quito-activity-title" class="screen-heading"></h2><button class="pixel-button secondary close" aria-label="Salir de la actividad" data-close>VOLVER</button></div>
     <p id="quito-activity-message"></p>
+    <div id="quito-activity-seal" class="quito-seal-result" role="status" hidden></div>
     <p id="quito-activity-score" class="activity-score" aria-live="polite"></p>
     <div id="quito-rhythm" class="rhythm-board" hidden>
       <div class="rhythm-lane"><div class="rhythm-track" id="quito-rhythm-track-0" aria-hidden="true"></div><button class="pixel-button secondary" id="quito-rhythm-key-0" aria-label="Flecha izquierda">←</button></div>

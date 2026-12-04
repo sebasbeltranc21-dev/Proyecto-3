@@ -602,6 +602,7 @@ const roomBackdrops = new Map([...duelArenas,...storyRooms,...Object.values(quit
 const quitoLighting = Object.fromEntries(Object.entries(quitoLightFiles).map(([room,phases])=>[room,
   Object.fromEntries(Object.entries(phases).map(([phase,file])=>[phase,loadImage(file)]))]));
 const campusStatueArt = loadImage('quito-usfq-estatua.webp');
+const quitoSealAtlas = loadImage('quito-sellos.webp');
 const quitoOfficeArt = Object.fromEntries(Object.entries(quitoOfficeFiles).map(([key,prop])=>[key,loadImage(prop.file)]));
 const quitoSignArt = Object.fromEntries([...Object.keys(quitoBoardLayouts),'piso','estacion']
   .map(style=>[style,loadImage(`quito-senal-${style}.webp`)]));
@@ -1048,6 +1049,7 @@ function talkQuito(id) {
   $('story-speaker').textContent = id==='desk'?'Escritorio presidencial':id==='note'?state.stage.note[2]:quitoCast[id].name;
   $('story-portrait').src = sprites[quitoCast[id]?.art ?? state.character.art].src;
   $('story-text').textContent = lines[id];
+  showQuitoSealResult($('quito-talk-seal'),delivery?'errand':null);
   $('story-next').textContent = offers ? (won?'REVANCHA':'ACEPTAR RETO') : 'CONTINUAR';
   $('story-skip').textContent = 'VOLVER';
   $('story-skip').hidden = !offers;
@@ -1098,7 +1100,7 @@ function closeQuitoTalk(accept) {
     }
     saveGuitarStep(step.next);
     completed = step.next==='complete';
-    announce(completed ? 'SELLO GANADO · SERENATA DE LA RONDA' : 'Objetivo actualizado · M para ver el mapa',3.5);
+    announce(completed ? 'Serenata de La Ronda' : 'Objetivo actualizado · M para ver el mapa',3.5,completed?'guitar':null);
     tone(completed ? 'win' : 'point');
   } else if (accept && talk.offers) {
     const challenger = quitoCast[talk.id];
@@ -1119,8 +1121,8 @@ function finishQuitoChallenge() {
   if (first) quitoProgress.wins.push(id);
   rememberQuito();
   publicStatus();
-  showAdvance('¡RETO SUPERADO!',`${quitoCast[id].title}${first?' · Sello obtenido':''}`,
-    quitoCast[id].room?'VOLVER AL LUGAR':'VOLVER AL LOCAL');
+  showAdvance('¡RETO SUPERADO!',first?'':quitoCast[id].title,quitoCast[id].room?'VOLVER AL LUGAR':'VOLVER AL LOCAL');
+  if (first) showQuitoSealResult($('quito-level-seal'),id);
 }
 
 function confirmRoster() {
@@ -1229,6 +1231,7 @@ function hideStoryScene() {
   $('story-dialogue').hidden = true;
   $('story-dialogue').dataset.serenade = 'false';
   $('story-quest').hidden = true;
+  showQuitoSealResult($('quito-talk-seal'),null);
   $('arena').dataset.storyScene = 'false';
 }
 
@@ -1366,6 +1369,8 @@ function showAdvance(title, detail, action, won = true) {
   setArenaControls(false);
   $('level-result').textContent = title;
   $('level-detail').textContent = detail;
+  $('level-detail').hidden = !detail;
+  showQuitoSealResult($('quito-level-seal'),null);
   $('advance-level').textContent = `Enter · ${action}`;
   $('level-prompt').hidden = false;
   $('advance-level').focus({ preventScroll:true });
@@ -1373,7 +1378,11 @@ function showAdvance(title, detail, action, won = true) {
   tone(won?'win':'loss');
 }
 
-function announce(text, time = 1.3) { state.notice = text; state.noticeTime = time; }
+function announce(text, time = 1.3, seal = null) {
+  state.notice = text;
+  state.noticeTime = time;
+  state.noticeSeal = seal;
+}
 
 function burst(x, y, color, count) {
   for (let i = 0; i < count; i++) {
@@ -3576,8 +3585,16 @@ function draw() {
     label(stage.guide ?? 'Encadena golpes y llega al arco.',W/2,67,'#fae4bb',14);
   }
   if (noticeTime > 0 && !state.quito?.agility) {
-    rect(W/2-252,53,504,28,'#221833ee');
-    label(notice,W/2,67,'#ffdd86',14);
+    if (state.noticeSeal) {
+      rect(W/2-186,47,372,63,'#9b7159');
+      rect(W/2-184,49,368,59,'#241834f6');
+      drawQuitoSeal(state.noticeSeal,W/2-148,78,53);
+      label('SELLO OBTENIDO',W/2-112,68,'#f3b975',13,'left');
+      label(notice,W/2-112,88,'#ffe9b5',17,'left');
+    } else {
+      rect(W/2-252,53,504,28,'#221833ee');
+      label(notice,W/2,67,'#ffdd86',14);
+    }
   }
   if (state.quito?.agility) {
     const { index,time } = state.quito.agility;

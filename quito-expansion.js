@@ -67,6 +67,15 @@ const quitoGames = {
   sky:{title:'Cartas del cielo', room:'observatorio', phase:'night', instruction:'Sigue la pista y marca las estrellas en orden. Visita los tres puntos del recorrido.'},
   agility:{title:'Vuelta al Cuadrángulo', room:'campus', x:368, phase:'day', instruction:'Recoge los cinco banderines en orden. Salta para alcanzar los que están arriba. Tienes 22 segundos.'},
 };
+const quitoSealArtIds = [
+  'guitar','errand','balcony','mural','garden','mural-pleno','zaguan','gargola','parque-magdalena',
+  'rhythm','sky','agility','sol','mateo','dario','elisa','tomas','maite',
+  'julian','lucia','camila','maribel','simon','farolera','relojero','locked','passport',
+];
+const quitoSealArtColumns = 9;
+const quitoSealArtRows = 3;
+const quitoSealTile = 80;
+const quitoSealArtIndex = new Map(quitoSealArtIds.map((id,index)=>[id,index]));
 const quitoOutfits = {
   normal:{title:'Traje habitual', count:0},
   ronda:{title:'Traje de La Ronda', count:2, cloth:[[32,16,28],[121,44,65],[225,133,135]]},
@@ -116,12 +125,12 @@ function quitoNight() {
 
 function quitoSeals() {
   return [
-    {title:'Serenata de La Ronda', kind:'Encargo', earned:quitoProgress.guitar==='complete'},
-    {title:'Cajón de San Francisco', kind:'Encargo', earned:quitoProgress.errand==='delivered'},
-    ...Object.entries(quitoCorners).map(([id,item])=>({title:item.title,kind:'Rincón',earned:quitoProgress.corners.includes(id)})),
-    ...Object.entries(quitoGames).map(([id,item])=>({title:item.title,kind:'Actividad',earned:quitoProgress.games.includes(id)})),
+    {id:'guitar', title:'Serenata de La Ronda', kind:'Encargo', room:'cafe', earned:quitoProgress.guitar==='complete'},
+    {id:'errand', title:'Cajón de San Francisco', kind:'Encargo', room:'mercado', earned:quitoProgress.errand==='delivered'},
+    ...Object.entries(quitoCorners).map(([id,item])=>({id,title:item.title,kind:'Rincón',room:item.room,earned:quitoProgress.corners.includes(id)})),
+    ...Object.entries(quitoGames).map(([id,item])=>({id,title:item.title,kind:'Actividad',room:item.room,earned:quitoProgress.games.includes(id)})),
     ...Object.entries(quitoCast).filter(([,person])=>person.hp).map(([id,person])=>({
-      title:person.title,kind:'Reto',earned:quitoProgress.wins.includes(id)})),
+      id,title:person.title,kind:'Reto',room:person.room,requires:person.seal,earned:quitoProgress.wins.includes(id)})),
   ];
 }
 
@@ -216,7 +225,7 @@ function findQuitoCorner(id) {
   rememberQuito();
   state.quito.points = state.quito.points.filter(point=>point.corner!==id);
   updateQuitoTarget();
-  announce(`SELLO · ${quitoCorners[id].title.toUpperCase()}`,3);
+  announce(quitoCorners[id].title,3,id);
   tone('point');
 }
 
@@ -238,24 +247,55 @@ function quitoRow(tag,text,className) {
   return node;
 }
 
+function quitoSealArt(id, earned=true) {
+  const mark = quitoRow('span','','quito-seal-art');
+  const index = quitoSealArtIndex.get(id);
+  mark.setAttribute('aria-hidden','true');
+  mark.dataset.seal = id;
+  mark.dataset.earned = String(earned);
+  mark.style.backgroundPosition = `${(index%quitoSealArtColumns)*100/(quitoSealArtColumns-1)}% ${Math.floor(index/quitoSealArtColumns)*100/(quitoSealArtRows-1)}%`;
+  return mark;
+}
+
+function showQuitoSealResult(container,id) {
+  const seal = id && quitoSeals().find(item=>item.id===id);
+  container.hidden = !seal;
+  container.replaceChildren();
+  if (!seal) return;
+  const copy = document.createElement('div');
+  copy.append(quitoRow('small','SELLO OBTENIDO'),quitoRow('strong',seal.title));
+  container.append(quitoSealArt(id),copy);
+}
+
+function drawQuitoSeal(id,x,y,size) {
+  if (!quitoSealAtlas.complete || !quitoSealAtlas.naturalWidth) return;
+  const index = quitoSealArtIndex.get(id);
+  const col = index%quitoSealArtColumns;
+  const row = Math.floor(index/quitoSealArtColumns);
+  ctx.drawImage(quitoSealAtlas,col*quitoSealTile,row*quitoSealTile,quitoSealTile,quitoSealTile,
+    Math.round(x-size/2),Math.round(y-size/2),size,size);
+}
+
 function showQuitoSeals() {
   const seals = quitoSeals();
   const count = seals.filter(seal=>seal.earned).length;
   $('quito-seal-count').textContent = `${count} / ${seals.length} sellos`;
+  $('quito-pass-cover').replaceChildren(quitoSealArt('passport'));
   const progress = $('quito-seal-progress');
   progress.max = seals.length;
   progress.value = count;
   const list = $('quito-seals');
-  list.textContent = '';
-  for (const seal of seals) {
+  list.replaceChildren(...seals.map(seal=>{
+    const locked = !seal.earned && seal.requires>count;
     const row = quitoRow('li','',seal.earned?'earned':'');
-    const mark = quitoRow('span','','quito-stamp-icon');
-    mark.setAttribute('aria-hidden','true');
+    row.dataset.kind = seal.kind;
+    const mark = quitoSealArt(locked?'locked':seal.id,seal.earned);
     const copy = document.createElement('div');
-    copy.append(quitoRow('strong',seal.title),quitoRow('small',`${seal.kind} · ${seal.earned?'Obtenido':'Pendiente'}`));
+    const status = seal.earned ? 'Obtenido' : locked ? `Requiere ${seal.requires} sellos` : 'Pendiente';
+    copy.append(quitoRow('strong',locked?'Duelo secreto':seal.title),quitoRow('small',`${seal.kind} · ${status}`));
     row.append(mark,copy);
-    list.append(row);
-  }
+    return row;
+  }));
   $('quito-unlock-copy').textContent = 'Trajes con 2 y 6 sellos. Discos con 1, 4, 7 y 9. Duelos secretos con 5 y 8.';
 }
 
@@ -286,6 +326,19 @@ function showQuitoOfficeSection(section) {
       const card = quitoRow('article','','office-letter');
       card.append(quitoRow('strong',letter.from),quitoRow('p',letter.text));
       content.append(card);
+    }
+    const collection = quitoSeals().filter(seal=>seal.earned);
+    if (collection.length) {
+      const gallery = quitoRow('div','','office-seals');
+      for (const seal of collection) {
+        const entry = quitoRow('span','','office-seal');
+        entry.title = seal.title;
+        entry.setAttribute('role','img');
+        entry.setAttribute('aria-label',seal.title);
+        entry.append(quitoSealArt(seal.id));
+        gallery.append(entry);
+      }
+      content.append(quitoRow('h3','Sellos del pasaporte'),gallery);
     }
     return;
   }
@@ -351,6 +404,7 @@ function prepareQuitoActivity(id,message,action) {
   $('quito-rhythm').hidden = true;
   $('quito-sky').hidden = true;
   $('quito-activity-score').textContent = '';
+  showQuitoSealResult($('quito-activity-seal'),null);
   getQuitoActivityMessage(message);
 }
 
@@ -567,7 +621,8 @@ function finishQuitoActivity(id,success,message) {
     rememberQuito();
     tone('win');
   }
-  prepareQuitoActivity(id,`${message}${first?' Sello obtenido.':''}`,id==='sky'?'TERMINAR':success?'REPETIR':'REINTENTAR');
+  prepareQuitoActivity(id,message,id==='sky'?'TERMINAR':success?'REPETIR':'REINTENTAR');
+  if (first) showQuitoSealResult($('quito-activity-seal'),id);
   if (id==='sky') state.quito.activity.mode = 'stop';
   if (shownDialog()!==$('quito-activity-dialog')) $('quito-activity-dialog').showModal();
   $('quito-activity-start').focus();
@@ -575,6 +630,7 @@ function finishQuitoActivity(id,success,message) {
 }
 
 function bindQuitoExpansion() {
+  document.documentElement.style.setProperty('--quito-seal-sheet',`url("${asset('quito-sellos.webp')}")`);
   $('quito-hour').addEventListener('click',()=>{
     waitInQuito();
     if (state?.status==='playing') canvas.focus();
@@ -593,7 +649,7 @@ function bindQuitoExpansion() {
     if (!event.repeat) pressQuitoRhythm(lane);
   });
   $('quito-activity-dialog').addEventListener('close',()=>{
-    if (!state?.quito) return;
+    if (!state?.quito?.activity) return;
     delete state.quito.activity;
     if (!state.quito.agility) updateQuitoTarget();
     canvas.focus();
@@ -627,10 +683,11 @@ function drawQuitoExtraPerson(art,x,{filter='none',guitar=false,gesture=true}={}
 function drawQuitoExtraPoint(point,active) {
   const { x } = point;
   if (point.corner) {
-    const color = active ? '#fff3ba' : '#e6bd777a';
-    const y = FLOOR-46-(motionReduced?0:Math.floor(state.clock*3)%3);
-    rect(x-2,y-7,4,14,color);
-    rect(x-7,y-2,14,4,color);
+    const y = FLOOR-39-(motionReduced?0:Math.floor(state.clock*4)%3);
+    ctx.save();
+    ctx.globalAlpha = active ? 1 : .76;
+    drawQuitoSeal(point.corner,x,y,active?26:19);
+    ctx.restore();
     return;
   }
   if (point.office) {
@@ -648,11 +705,12 @@ function drawQuitoExtraPoint(point,active) {
   if (point.nightRival || point.activity) {
     const caption = point.nightRival ? (point.seal?'DUELO SECRETO':'RETO NOCTURNO') :
       {rhythm:'RITMO',sky:'CARTAS DEL CIELO',agility:'AGILIDAD'}[point.activity];
-    const half = caption.length*3+8;
+    const half = caption.length*3+16;
     const y = FLOOR-(point.art?143:28);
     rect(x-half,y-9,half*2,19,'#20182de5');
     rect(x-half,y+9,half*2,2,active?'#ffd886':'#987273');
-    label(caption,x,y,active?'#ffe8a3':'#e2c9e7',11);
+    drawQuitoSeal(point.nightRival ?? point.activity,x-half+11,y,17);
+    label(caption,x+9,y,active?'#ffe8a3':'#e2c9e7',11);
   }
 }
 
@@ -681,42 +739,17 @@ function drawQuitoFurnitureAsset(id,x,ground) {
 
 function drawQuitoOfficeSouvenirs() {
   const items = [
-    [quitoProgress.guitar==='complete','#bf634f'],
-    [quitoProgress.errand==='delivered','#bb8f63'],
-    [quitoProgress.games.includes('sky'),'#86c9ec'],
-    [quitoProgress.games.includes('agility'),'#ffc775'],
-    [quitoProgress.wins.length>=3,'#f8b35b'],
+    [quitoProgress.guitar==='complete','guitar'],
+    [quitoProgress.errand==='delivered','errand'],
+    [quitoProgress.games.includes('sky'),'sky'],
+    [quitoProgress.games.includes('agility'),'agility'],
+    [quitoProgress.wins.length>=3,'passport'],
   ];
   const ground = FLOOR-11;
   drawQuitoFurnitureAsset('shelf',420,ground);
-  const y = ground-quitoOfficeFiles.shelf.height+3-8;
-  items.forEach(([earned,ink],i)=>{
-    if (!earned) return;
-    const x = 378+i*18;
-    const outline = '#39283b';
-    if (i===0) {
-      rect(x-3,y-2,13,7,outline);
-      rect(x-1,y-3,9,8,ink);
-      rect(x+2,y+5,4,3,ink);
-    } else if (i===1) {
-      rect(x-4,y-2,15,10,outline);
-      rect(x-2,y,11,6,ink);
-      rect(x-1,y+1,9,1,'#e8b880');
-    } else if (i===2) {
-      rect(x-3,y-5,14,13,outline);
-      rect(x-1,y-4,10,10,ink);
-      rect(x+3,y-2,2,6,'#e7f1d4');
-      rect(x+1,y,6,2,'#e7f1d4');
-    } else if (i===3) {
-      rect(x,y-8,2,16,outline);
-      rect(x+2,y-7,9,5,ink);
-      rect(x+3,y-2,6,2,ink);
-    } else {
-      rect(x-4,y-8,14,7,ink);
-      rect(x-1,y-1,8,3,ink);
-      rect(x+2,y+2,2,4,ink);
-      rect(x-2,y+6,10,2,ink);
-    }
+  const y = ground-quitoOfficeFiles.shelf.height-7;
+  items.forEach(([earned,id],i)=>{
+    if (earned) drawQuitoSeal(id,380+i*19,y,18);
   });
 }
 

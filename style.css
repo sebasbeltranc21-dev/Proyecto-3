@@ -489,33 +489,35 @@ kbd {
   font-size: clamp(12px,1.7cqw,18px);
 }
 .quito-interact::before { content: 'E · '; }
-.quito-stamp-icon {
-  position: relative;
-  flex: 0 0 32px;
-  height: 32px;
-  color: #b69aba;
-  background: #554260;
-  clip-path: polygon(25% 0,75% 0,75% 12.5%,87.5% 12.5%,87.5% 25%,100% 25%,100% 75%,87.5% 75%,87.5% 87.5%,75% 87.5%,75% 100%,25% 100%,25% 87.5%,12.5% 87.5%,12.5% 75%,0 75%,0 25%,12.5% 25%,12.5% 12.5%,25% 12.5%);
+.quito-seal-art {
+  --seal-size: 52px;
+  display: block;
+  flex: 0 0 var(--seal-size);
+  width: var(--seal-size);
+  height: var(--seal-size);
+  background-image: var(--quito-seal-sheet);
+  background-repeat: no-repeat;
+  background-size: 900% 300%;
+  image-rendering: pixelated;
 }
-.quito-stamp-icon::before {
-  content: '';
-  position: absolute;
-  top: 9px;
-  left: 16px;
-  width: 3px;
-  height: 13px;
-  background: currentColor;
-  box-shadow: 3px 1px currentColor, 6px 4px currentColor;
+.quito-seal-art[data-earned=false] { filter: saturate(.52) brightness(.82); }
+.quito-seal-result {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 3px 8px 3px 4px;
+  border-left: 2px solid #d6a66d;
+  background: #302043;
 }
-.quito-stamp-icon::after {
-  content: '';
-  position: absolute;
-  top: 19px;
-  left: 10px;
-  width: 9px;
-  height: 5px;
-  background: currentColor;
-}
+.quito-seal-result .quito-seal-art { --seal-size: clamp(30px,5.2cqw,48px); }
+.quito-seal-result small, .quito-seal-result div strong { display: block; }
+.quito-seal-result small { color: #f4bc7e; font-size: 10px; }
+.quito-seal-result div strong { color: #ffedc7; font-size: clamp(12px,1.9cqw,17px); }
+.quito-activity-panel .quito-seal-result { margin-top: 10px; }
+.quito-activity-panel .quito-seal-result .quito-seal-art { --seal-size: 54px; }
 #quito-hour { color: #ffdda1; white-space: nowrap; }
 #quito-hour[data-night=true] { color: #c7cbff; }
 #quito-agility-stop { color: #ffd9a9; }
@@ -646,6 +648,18 @@ dialog.pixel-panel.quito-atlas {
 .quito-atlas-story h4 { padding-top: 12px; margin-bottom: 5px; color: #ffdf9e; font-size: 13px; }
 .quito-atlas-story details { margin-top: 7px; }
 .quito-atlas-story summary { color: #ffe2a6; cursor: pointer; font-size: 14px; }
+.quito-atlas-place-seals { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.quito-atlas-place-seals li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 7px;
+  border: 1px solid #664b73;
+  background: #2c203e;
+  font-size: 14px;
+}
+.quito-atlas-place-seals .quito-seal-art { --seal-size: 34px; }
+.quito-atlas-place-seals small { display: block; color: #debfce; }
 .quito-atlas-steps { display: grid; gap: 4px; margin: 0; padding-left: 26px; }
 .quito-atlas-steps li { border-left: 2px solid #b69576; background: #322449; padding: 4px 8px; }
 .quito-atlas-steps li::marker { color: #fadb92; }
@@ -653,6 +667,22 @@ dialog.pixel-panel.quito-atlas {
 .quito-atlas-steps span { font-size: 13px; color: #ddc1df; }
 .quito-atlas-scroll { flex: 1; min-height: 0; overflow: auto; padding: 3px 6px 7px 3px; scrollbar-color: #876896 #21152f; }
 .quito-atlas-missions { grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 12px; }
+.quito-atlas-mission-art {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  align-items: end;
+  aspect-ratio: 2.18;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 71% 75%,#534064,#271b3b 71%);
+}
+.quito-atlas-mission-art img { position: absolute; inset: 0; height: 100%; z-index: -1; }
+.quito-atlas-mission-art .quito-seal-art {
+  --seal-size: clamp(39px,7vw,68px);
+  margin: 4px 6px;
+  filter: drop-shadow(2px 3px #150e20d9);
+}
+.quito-atlas-mission-art .quito-seal-art[data-earned=false] { filter: saturate(.65) brightness(.87) drop-shadow(2px 3px #150e20d9); }
 .quito-atlas-mission-copy { display: grid; gap: 5px; padding: 9px; }
 .quito-atlas-mission-copy small { color: #efc387; font-size: 13px; }
 .quito-atlas-mission-copy p { color: #efdcec; font-size: 14px; }
@@ -660,12 +690,14 @@ dialog.pixel-panel.quito-atlas {
 .quito-atlas-mission-location::before { content: '→ '; }
 .quito-atlas-pass {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 16px;
-  padding: 13px;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
   border: 2px solid #926a86;
   background: #392749;
 }
+.quito-atlas-pass .quito-seal-art { --seal-size: clamp(36px,6vw,62px); }
 .quito-atlas-pass h3, #quito-seal-count { color: #ffe098; }
 .quito-atlas-pass p { color: #ecd7eb; font-size: 14px; }
 #quito-seal-progress {
@@ -686,11 +718,26 @@ dialog.pixel-panel.quito-atlas {
   margin: 12px 0 0;
   padding: 0;
 }
-.quito-seal-list li { display: flex; align-items: center; gap: 7px; padding: 8px; border: 1px solid #664c74; background: #302343; }
+.quito-seal-list li {
+  --seal-trim: #ae81be;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 66px;
+  padding: 5px 8px;
+  border: 1px solid #664c74;
+  border-left: 2px solid var(--seal-trim);
+  background: #302343;
+}
+.quito-seal-list li[data-kind="Encargo"] { --seal-trim: #d39b70; }
+.quito-seal-list li[data-kind="Rincón"] { --seal-trim: #81b29d; }
+.quito-seal-list li[data-kind="Actividad"] { --seal-trim: #9aade0; }
+.quito-seal-list .earned { border-color: #b98b62; background: linear-gradient(115deg,#4a3148,#332343); }
 .quito-seal-list strong, .quito-seal-list small { display: block; overflow-wrap: anywhere; }
 .quito-seal-list small { color: #d9bedf; }
-.quito-seal-list .earned .quito-stamp-icon { background: #f0b966; color: #39223c; }
 .quito-seal-list .earned small { color: #ffda82; }
+.office-seals { display: flex; flex-wrap: wrap; gap: 5px; padding: 3px; background: #261a37; border: 1px solid #674b71; }
+.office-seal .quito-seal-art { --seal-size: 40px; }
 .office-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
 .office-tabs button { flex: 1; min-width: 0; padding: 5px 3px; font-size: 14px; }
 .office-tabs [aria-pressed=true], .office-option[aria-pressed=true] { border-color: #e2ae73; color: #ffde90; }
@@ -865,6 +912,12 @@ dialog::backdrop { background: #100b26ca; }
     padding: 5px 10px;
   }
   .quito-atlas-missions, .quito-seal-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .quito-seal-list li { gap: 5px; min-height: 55px; padding: 4px; }
+  .quito-seal-list .quito-seal-art { --seal-size: clamp(33px,10vw,46px); }
+  .quito-seal-list strong { font-size: 13px; }
+  .quito-seal-list small { font-size: 11px; }
+  .quito-atlas-pass { gap: 7px; padding: 8px; }
+  #quito-seal-count { font-size: 13px; }
 }
 
 @media (pointer:coarse), (max-width:640px) {
