@@ -10,6 +10,12 @@ Arcade en pixel art con cuatro modos. Recorre Ecuador en Modo Libre, sigue la hi
 
 En la pantalla de inicio, pulsa **Jugar** para elegir un modo o **Controles** para ver las teclas y las acciones disponibles.
 
+Durante el combate, la franja superior muestra por qué el rival eligió una jugada. **Ver lo que ve el rival** marca la distancia que comprueba y si estás dentro de su altura de ataque o detección.
+
+## Prueba del oponente
+
+En diez duelos automatizados, el rival obtuvo **10 victorias, 0 empates y 0 derrotas**. El jugador de referencia elegía una acción al azar cada cuarto de segundo, incluida la opción de esperar.
+
 ## Código del juego
 
 - [`index.html`](index.html) y [`style.css`](style.css) contienen la interfaz.

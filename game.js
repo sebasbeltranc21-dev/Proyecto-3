@@ -166,6 +166,8 @@ const bossPhases = [
   { name:'III · SOBRECARGA', color:'#fa8cce', recovery:1.27, speed:139, attacks:['crossfire','double-slam','rush','wave','triple'] },
 ];
 const bossPhaseHp = 30;
+const assemblySweepRange = 103;
+const duelMeleeHeight = 92;
 const bossLeapCounts = { slam:1, 'double-slam':2, 'triple-slam':3 };
 const duelPhaseHp = 24;
 const duelSpecialImpact = { power:3,push:85,launch:0 };
@@ -734,6 +736,7 @@ const pressed = new Set();
 const tapped = new Set();
 const keys = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyI: 'rise', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'special', KeyE:'interact' };
 const shownDialog = () => document.querySelector('dialog[open]');
+let rivalVisionEnabled = false;
 
 function clearInput() {
   pressed.clear();
@@ -1118,6 +1121,7 @@ function startMatch(score = 0, opponent = null, story = null, quito = null) {
   showScreen('match',!story?.player && !quito);
   $('end-screen').hidden = true;
   $('level-prompt').hidden = true;
+  $('rival-hud').hidden = !rivals.length;
   hideStoryScene();
   setArenaControls(true);
   $('hud-name').textContent = character.name;
@@ -1155,6 +1159,7 @@ function setArenaControls(playing) {
   canvas.inert = !playing;
   $('touch').inert = !playing;
   $('pause').disabled = !playing;
+  $('rival-view').disabled = !playing;
 }
 
 function hideStoryScene() {
@@ -1867,6 +1872,33 @@ function pursueAcrossSurfaces(rival, player, speed, dt) {
   return true;
 }
 
+function rivalDetectionRange(rival) {
+  return state.stage.gang || rival.support ? 380 : 330;
+}
+
+function rivalDetectionHeight(rival) {
+  return rival.support ? 163 : 205;
+}
+
+function rivalAttackRange(rival) {
+  if (state.quito) return 145;
+  if (state.stage.gang) return rival.boss ? 300 : 230;
+  return rival.assemblyLeader ? 230 : 152;
+}
+
+function rivalAttackHeight() {
+  return state.stage.gang ? 112 : 78;
+}
+
+function duelMeleeRange(rival) {
+  return rival.card.reach*.80;
+}
+
+function rememberRivalMove(rival, reason) {
+  rival.lastMove = reason;
+  rival.explainUntil = state.clock+1.65;
+}
+
 function updateRivals(dt) {
   const { player,rivals,clock } = state;
   for (const rival of rivals) {
@@ -1903,21 +1935,21 @@ function updateRivals(dt) {
     const phase = rival.boss ? bossPhase(rival) : null;
     const delta = player.x-rival.x;
     const distance = Math.abs(delta);
-    const aggroRange = state.stage.gang || rival.support ? 380 : 330;
-    const spotted = distance<aggroRange && Math.abs(player.y-rival.y)<(rival.support?163:205);
+    const aggroRange = rivalDetectionRange(rival);
+    const spotted = distance<aggroRange && Math.abs(player.y-rival.y)<rivalDetectionHeight(rival);
     if (spotted && !rival.support) rival.chaseUntil = clock+2.5;
     const engaged = rival.boss || spotted || (distance<aggroRange+180 && clock<rival.chaseUntil);
     const approach = phase?.speed ?? style.approachSpeed;
     if (rival.windup >= style.windup) rival.attack = null;
     if (engaged) rival.face = Math.sign(delta) || rival.face;
     if (engaged && pursueAcrossSurfaces(rival,player,approach,dt)) {
+      rival.intent = 'Busca un paso porque están a distinta altura.';
       rival.windup = Math.max(rival.windup,style.windup+.06);
       rival.attack = null;
       continue;
     }
-    const range = state.quito ? 145 : state.stage.gang ? (rival.boss ? 300 : 230) : (rival.assemblyLeader ? 230 : 152);
     const inAttackRange = (!state.stage.gang && !state.stage.story && !state.quito) ||
-      (distance<range && Math.abs(player.y-rival.y)<(state.stage.gang ? 112 : 78));
+      (distance<rivalAttackRange(rival) && Math.abs(player.y-rival.y)<rivalAttackHeight());
     rival.ready = engaged && inAttackRange && rival.windup<style.windup;
     if (state.stage.gang && rival.ready && !rival.attack) rival.attack = chooseArcadeAttack(rival,distance);
 
@@ -1929,6 +1961,7 @@ function updateRivals(dt) {
       rival.vx = direction*(rival.ledge ? 64 : 103);
       rival.vy = -(style.hopSpeed+(rival.phase%1)*54);
       rival.grounded = false;
+      rememberRivalMove(rival,engaged ? 'Salta para acercarse. Te sigue a más de 122 unidades.' : 'Salta mientras patrulla. Estás fuera de su detección.');
       effect(rival.x,rival.y-2,'',rival.color,'dust',rival.face);
       continue;
     }
@@ -1945,11 +1978,13 @@ function updateRivals(dt) {
       if (!engaged && !rival.walking) rival.patrol *= -1;
     }
     if (!engaged || !inAttackRange) {
+      rival.intent = engaged ? 'Te sigue. Estás fuera de su distancia o altura de ataque.' : 'Patrulla. Estás fuera de su detección.';
       rival.windup = Math.max(rival.windup,style.windup+.04);
       rival.attack = null;
       continue;
     }
     rival.windup -= dt;
+    rival.intent = rival.ready ? 'Prepara el ataque. Ya estás en su zona.' : rival.walking ? 'Se acerca porque te detectó.' : 'Espera a que se complete su preparación.';
     if (rival.windup>0) continue;
     const close = distance<108;
     rival.pulse = .28;
@@ -1959,6 +1994,7 @@ function updateRivals(dt) {
     if (state.quito) { launchQuitoAttack(rival); continue; }
     if (state.stage.story) { launchAssemblyAttack(rival,distance); continue; }
     const y = rival.y-52;
+    rememberRivalMove(rival,'Lanza un proyectil. Te detectó y terminó de preparar el disparo.');
     const muzzle = rival.ledge ? Math.min(29,distance*.6) : 29;
     state.projectiles.push({ x:rival.x+rival.face*muzzle,y,originY:y,age:0,vx:rival.face*(style.speed+(close?34:0)),
       life:close?.48:1.55*189/style.speed,color:rival.color,damage:close?12:9,wave:style.wave,trail:style.trail });
@@ -1968,6 +2004,7 @@ function updateRivals(dt) {
 function launchQuitoAttack(rival) {
   const { moves } = quitoCast[state.quito.challenge];
   const { reach,warning,damage,lunge,impact } = moves[rival.attacks++%moves.length];
+  rememberRivalMove(rival,'Ataca. Estás a menos de 145 unidades y a su altura de ataque.');
   rival.pulse = warning+.18;
   if (lunge) rival.vx = rival.face*lunge;
   const x = clamp(rival.x + rival.face*reach*(lunge?.96:.62),30,state.stage.end+20);
@@ -1977,7 +2014,9 @@ function launchQuitoAttack(rival) {
 function launchAssemblyAttack(rival, distance) {
   const major = rival.assemblyLeader;
   const majorMotion = major && rival.attacks++%3===2;
-  if (distance<103 || majorMotion) {
+  if (distance<assemblySweepRange || majorMotion) {
+    rememberRivalMove(rival,majorMotion ? 'Moción de orden. Vega la usa en cada tercer ataque.' :
+      `Barrido. Estabas a menos de ${assemblySweepRange} unidades y a su altura de ataque.`);
     const reach = majorMotion ? 96 : major ? 73 : 49;
     const x = rival.x+rival.face*reach*.57;
     const warning = majorMotion ? .38 : .22;
@@ -1988,6 +2027,7 @@ function launchAssemblyAttack(rival, distance) {
     return;
   }
   rival.attack = 'paper';
+  rememberRivalMove(rival,`Lanza papel. Estabas a ${assemblySweepRange} unidades o más.`);
   const y = rival.y-48;
   state.projectiles.push({ x:rival.x+rival.face*24,y,originY:y,age:0,vx:rival.face*(major?278:220),life:1.2,
     color:rival.color,damage:major?13:8,wave:major?8:5,trail:'paper' });
@@ -2037,19 +2077,21 @@ function updateDuelRival(rival, dt) {
   const signature = rival.focus>=100 && distance<range(style);
   const useTechnique = !signature && clock>=rival.nextTechnique && distance<range(technique);
   const special = signature ? style : useTechnique ? technique : null;
-  const close = distance<card.reach*.80 && Math.abs(player.y-rival.y)<92;
+  const close = distance<duelMeleeRange(rival) && Math.abs(player.y-rival.y)<duelMeleeHeight;
   if (rival.windup<=0 && (special || close)) {
     const kind = special ? 'special' : chainMoves[(rival.attacks++)%chainMoves.length];
     const windup = special ? special.windup+(useTechnique?.06:.12) : .21*card.tempo;
     const activeUntil = windup+(special?.active ?? .16);
     rival.duelMove = { kind,signature:special,technique:useTechnique,time:0,windup,activeUntil,end:activeUntil+.23,face:rival.face,started:false,hit:false };
     if (signature) {
+      rememberRivalMove(rival,`${card.special}. Cargó su especial al 100 % y estabas a su alcance.`);
       rival.focus=0;
       announce(`${card.name.split(' ').at(-1).toUpperCase()} · ${card.special.toUpperCase()}`,1.45);
     } else if (useTechnique) {
+      rememberRivalMove(rival,`${technique.name}. Su técnica estaba lista y te tenía a su alcance.`);
       rival.nextTechnique = clock+[3.8,3.3,2.9][rival.duelPhase];
       announce(technique.name.toUpperCase(),1.45);
-    }
+    } else rememberRivalMove(rival,'Golpe básico. Estabas dentro de su distancia y altura de ataque.');
     return;
   }
   if (clock>rival.nextHop && distance>130 && rival.landing<=0) {
@@ -2057,13 +2099,15 @@ function updateDuelRival(rival, dt) {
     rival.vy=-424;
     rival.vx=rival.face*175;
     rival.grounded=false;
+    rememberRivalMove(rival,'Salta para acercarse. Estabas a más de 130 unidades.');
     return;
   }
   if (!close) {
+    rival.intent = 'Se acerca. Aún estás fuera de su distancia o altura de golpe.';
     const traveled=moveRival(rival,rival.face*card.speed*(rival.duelPhase?.69:.60)*dt);
     rival.walking=traveled>0;
     rival.stride+=traveled;
-  }
+  } else rival.intent = 'Estás a su alcance. Espera a que su golpe esté listo.';
 }
 
 function chooseArcadeAttack(rival, distance) {
@@ -2078,6 +2122,11 @@ function chooseArcadeAttack(rival, distance) {
 function launchArcadeAttack(rival, distance) {
   const attack = rival.attack ?? chooseArcadeAttack(rival,distance);
   rival.attack = attack;
+  const names = { sweep:'Barrido',rush:'Embestida',crush:'Golpe fuerte',wave:'Onda',slam:'Salto de impacto',
+    'double-slam':'Salto doble','triple-slam':'Salto triple','pair-bombs':'Dos bombas',triple:'Tres bombas',
+    crossfire:'Bombas cruzadas',barrage:'Ráfaga de bombas' };
+  rememberRivalMove(rival,rival.boss ? `${names[attack] ?? 'Ataque'}. Sigue la secuencia de su fase.` :
+    attack==='sweep' ? 'Barrido. Entraste en su distancia y altura de barrido.' : 'Lanza una bomba. Usa su ataque a distancia cuando no elige el barrido.');
   rival.attacks++;
   if (['sweep','rush','crush','wave'].includes(attack)) {
     const impact = attack==='crush' || attack==='wave';
@@ -3354,6 +3403,59 @@ function drawAuthorCredit() {
   label(text,right-padding,H-16,'#f9e4c8',size,'right');
 }
 
+function nearestVisibleRival() {
+  let nearest = null;
+  let distance = Infinity;
+  for (const rival of state.rivals) {
+    if (rival.done || (rival.entry && state.clock<rival.entry.startsAt) ||
+      rival.x<state.camera || rival.x>state.camera+W) continue;
+    const separation = (state.player.x-rival.x)**2+(state.player.y-rival.y)**2;
+    if (separation>=distance) continue;
+    nearest = rival;
+    distance = separation;
+  }
+  return nearest;
+}
+
+function rivalVision(rival) {
+  if (rival.card) return { range:duelMeleeRange(rival),height:duelMeleeHeight,action:'Golpe básico' };
+  const { stage,quito } = state;
+  if (stage.story && !stage.gang) return { range:assemblySweepRange,height:rivalAttackHeight(),action:'Barrido normal' };
+  if (stage.gang || quito) return { range:rivalAttackRange(rival),height:rivalAttackHeight(),action:'Zona de ataque' };
+  return { range:rivalDetectionRange(rival),height:rivalDetectionHeight(rival),action:'Detección inicial' };
+}
+
+function showRivalReason(rival, vision) {
+  if ($('rival-hud').hidden || state.status!=='playing') return;
+  const bossWaiting = rival?.boss && !state.duelStarted;
+  const reason = !rival ? 'Acércate a un rival para ver su decisión.' :
+    bossWaiting ? 'Espera a que entres en la arena para iniciar el combate.' :
+    state.clock<rival.explainUntil ? rival.lastMove :
+    rival.intent ?? 'Observa tu posición antes de elegir una jugada.';
+  const decision = $('rival-decision');
+  if (decision.textContent!==reason) decision.textContent = reason;
+  const sight = $('rival-sight');
+  sight.hidden = !vision;
+  if (vision) {
+    const range = Number(vision.range.toFixed(1)).toString().replace('.',',');
+    const description = `${vision.action} · ${range} unidades · ${vision.aligned ? 'A su altura' : 'Fuera de su altura'}`;
+    if (sight.textContent!==description) sight.textContent = description;
+  }
+}
+
+function drawRivalVision(rival,vision) {
+  const y = FLOOR+15;
+  const left = Math.max(0,rival.x-vision.range);
+  const right = Math.min(state.stage.end+60,rival.x+vision.range);
+  const color = vision.aligned ? '#a6f7e3' : '#ffc781';
+  rect(left,y-2,right-left,7,'#151525cc');
+  for (let x=left;x<right;x+=12) rect(x,y,Math.min(7,right-x),3,color);
+  rect(left,y-4,2,11,color);
+  rect(right,y-4,2,11,color);
+  rect(rival.x-3,y-6,6,14,color);
+  label(vision.aligned ? 'A SU ALTURA' : 'OTRA ALTURA',rival.x,y+17,color,13);
+}
+
 function draw() {
   if (!state) return;
   if (state.storyScene) {
@@ -3362,12 +3464,17 @@ function draw() {
     return;
   }
   ctx.imageSmoothingEnabled = false;
+  const rival = $('rival-hud').hidden || state.status!=='playing' || state.duelEscape ? null : nearestVisibleRival();
+  const vision = rivalVisionEnabled && rival ? rivalVision(rival) : null;
+  if (vision) vision.aligned = Math.abs(state.player.y-rival.y)<vision.height;
+  showRivalReason(rival,vision);
   const shake = !motionReduced && state.shake>0 ? Math.round(Math.sin(state.clock*134)*Math.min(7,state.shake*24)) : 0;
   const worldOffset = -Math.round(state.camera)+shake;
   drawBackground(worldOffset);
   ctx.save();
   ctx.translate(worldOffset,0);
   scenery();
+  if (vision) drawRivalVision(rival,vision);
   drawEmbers(state.stage,state.clock);
   if (state.quito?.room==='campus') drawQuitoCampusDetails();
   drawQuito();
@@ -3700,6 +3807,13 @@ $('title-duel').addEventListener('click',()=>openRoster('duel-player'));
 $('play').addEventListener('click',confirmRoster);
 $('advance-level').addEventListener('click',advanceCampaign);
 $('pause').addEventListener('click',pause);
+$('rival-view').addEventListener('click',event => {
+  if (state?.status!=='playing') return;
+  rivalVisionEnabled = !rivalVisionEnabled;
+  event.currentTarget.setAttribute('aria-pressed',String(rivalVisionEnabled));
+  draw();
+  canvas.focus({preventScroll:true});
+});
 $('end-menu').addEventListener('click',menu);
 $('end-primary').addEventListener('click',() => {
   if (state.status === 'paused') { resume(); return; }

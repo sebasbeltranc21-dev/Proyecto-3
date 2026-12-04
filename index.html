@@ -67,11 +67,21 @@
     </section>
 
     <section id="arena" class="game-screen arena" hidden aria-label="Partida">
-      <div class="match-top">
-        <div class="match-player"><img id="hud-portrait" alt=""><div><strong id="hud-name"></strong><div class="meter" id="meter" role="progressbar" aria-label="Energía" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
-        <div class="match-location"><strong id="hud-level"></strong><span id="hud-map-count"></span></div>
-        <div class="match-score"><span>PUNTOS</span><strong id="hud-score">000000</strong></div>
-        <button class="pixel-button pause" id="pause" aria-label="Pausar partida" title="Pausar partida"><span aria-hidden="true">Ⅱ</span><small>ESC</small></button>
+      <div class="match-header">
+        <div class="match-top">
+          <div class="match-player"><img id="hud-portrait" alt=""><div><strong id="hud-name"></strong><div class="meter" id="meter" role="progressbar" aria-label="Energía" aria-valuemin="0" aria-valuemax="100"><i></i></div></div></div>
+          <div class="match-location"><strong id="hud-level"></strong><span id="hud-map-count"></span></div>
+          <div class="match-score"><span>PUNTOS</span><strong id="hud-score">000000</strong></div>
+          <button class="pixel-button pause" id="pause" aria-label="Pausar partida" title="Pausar partida"><span aria-hidden="true">Ⅱ</span><small>ESC</small></button>
+        </div>
+        <section class="rival-hud" id="rival-hud" aria-label="Decisión del rival" hidden>
+          <div>
+            <p id="rival-decision" role="status"></p>
+            <p class="rival-limit">El rival desconoce qué piensas hacer. Tú decides tu jugada.</p>
+            <p id="rival-sight" hidden></p>
+          </div>
+          <button class="pixel-button secondary" id="rival-view" aria-pressed="false" aria-controls="game rival-sight">Ver lo que ve el rival</button>
+        </section>
       </div>
       <div class="screen">
         <canvas id="game" width="960" height="480" tabindex="0" aria-label="Área del juego. Flechas para moverte, Espacio para saltar, J para golpear e I para un golpe ascendente."></canvas>

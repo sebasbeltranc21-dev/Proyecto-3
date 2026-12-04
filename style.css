@@ -365,6 +365,21 @@ kbd {
 .pause { min-height: 30px; padding: 2px 5px; display: grid; gap: 1px; line-height: .9; justify-items: center; }
 .pause span { color: var(--gold); font-size: 15px; }
 .pause small { font-size: 9px; }
+.rival-hud {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 6px clamp(8px,1.5cqw,18px);
+  align-items: center;
+  padding: 5px clamp(9px,1.8cqw,18px);
+  border-bottom: 2px solid #59476c;
+  background: #211832;
+  font-size: clamp(12px,1.55cqw,16px);
+}
+#rival-decision { color: #ffe195; min-height: 1.2em; }
+.rival-limit { color: #e2d0e9; }
+#rival-sight { color: #a6e8d9; }
+#rival-view { font-size: .95em; }
+#rival-view[aria-pressed=true] { color: #b7ffe9; border-color: #7bd3bd; background: #294444; }
 .screen { min-height: 0; display: grid; align-items: center; background: #130f25; }
 .screen canvas {
   display: block;
@@ -543,7 +558,7 @@ kbd {
 .story-actions { display: grid; justify-items: stretch; gap: 6px; }
 .story-actions button { font-size: clamp(11px, 1.6cqw, 16px); }
 #story-quest { color: #ffdb8b; }
-.arena[data-story-scene=true] .match-top,
+.arena[data-story-scene=true] .match-header,
 .arena[data-story-scene=true] .touch-controls,
 .arena[data-story-scene=true] .match-bottom { visibility: hidden; }
 @media (max-width: 640px) {
@@ -671,6 +686,9 @@ dialog::backdrop { background: #100b26ca; }
   .match-top { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) auto auto; }
   .match-player img { display: none; }
   .match-location strong { overflow-wrap: anywhere; }
+  .rival-hud { grid-template-columns: 1fr; }
+  #rival-decision { min-height: 2.4em; }
+  #rival-view { justify-self: start; }
   .touch-controls { padding: 8px 6px; }
   .touch-controls>div { gap: 4px; }
 }
