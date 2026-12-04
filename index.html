@@ -162,12 +162,13 @@
     <ul class="quito-routes">
       <li>Plaza Grande ↔ García Moreno ↔ San Francisco ↔ Santo Domingo ↔ La Ronda ↔ Plaza Grande</li>
       <li>Plaza Grande → Patio de Carondelet → Oficina, Gabinete y Salón Amarillo</li>
-      <li>Plaza Grande → Calle Espejo ↔ Plaza del Teatro ↔ San Blas</li>
+      <li>Plaza Grande → Calle Espejo ↔ Plaza del Teatro ↔ San Blas ↔ Basílica ↔ Parque La Alameda</li>
       <li>Calle Espejo → Artesanías · San Blas → Panadería</li>
-      <li>San Francisco → Calle Cuenca → Mercado</li>
+      <li>Plaza de San Francisco → Calle Cuenca → Casa del Alabado o Mercado. Sigue a la derecha hacia Santa Clara y el Bulevar 24 de Mayo.</li>
       <li>Santo Domingo → Taller de Boxeo</li>
-      <li>La Ronda → Pasaje → Café</li>
-      <li><strong>Metro.</strong> Entra por Plaza de San Francisco y acércate al tren para elegir destino.</li>
+      <li>La Ronda → Pasaje → Café. Sigue por el borde derecho del pasaje hacia el Bulevar 24 de Mayo.</li>
+      <li><strong>Metro San Francisco.</strong> Entra por la plaza o por la galería del Bulevar 24 de Mayo. Pulsa E junto al tren para elegir destino.</li>
+      <li><strong>La Magdalena.</strong> Toma el Metro hacia el sur y sigue por la avenida Rodrigo de Chávez hasta el parque.</li>
       <li>La Alameda → Observatorio · El Ejido → Paseo de los artistas</li>
       <li><strong>Asamblea Nacional.</strong> Desde El Ejido, sigue a la derecha por El Arbolito hasta la Plaza Juan Montalvo.</li>
       <li>Palacio Legislativo → Vestíbulo → Tránsito Amaguaña → Mejía Lequerica → Pleno. Entra al Archivo-Biblioteca desde el vestíbulo.</li>
@@ -210,9 +211,10 @@
   <dialog id="quito-metro-dialog" class="pixel-panel metro-panel" aria-labelledby="quito-metro-title">
     <div class="dialog-head"><h2 id="quito-metro-title" class="screen-heading">ELIGE DESTINO</h2><button class="pixel-button secondary close" aria-label="Cerrar destinos" data-close>VOLVER</button></div>
     <p id="metro-origin"></p>
-    <div class="menu-actions" aria-label="Paradas">
-      <button id="metro-to-sanfrancisco" class="menu-button mode-choice"><strong>San Francisco</strong><span>Centro Histórico</span></button>
-      <button id="metro-to-alameda" class="menu-button mode-choice"><strong>La Alameda</strong><span>Parque y Observatorio</span></button>
+    <div class="menu-actions" aria-label="Paradas de sur a norte y conexión ficticia">
+      <button id="metro-to-magdalena" class="menu-button mode-choice"><strong>La Magdalena</strong><span>Avenida Rodrigo de Chávez y parque del barrio</span></button>
+      <button id="metro-to-sanfrancisco" class="menu-button mode-choice"><strong>San Francisco</strong><span>Plaza de San Francisco o Bulevar 24 de Mayo</span></button>
+      <button id="metro-to-alameda" class="menu-button mode-choice"><strong>La Alameda</strong><span>Observatorio y camino a la Basílica</span></button>
       <button id="metro-to-ejido" class="menu-button mode-choice"><strong>El Ejido</strong><span>Asamblea Nacional y paseo de los artistas</span></button>
       <button id="metro-to-carolina" class="menu-button mode-choice"><strong>La Carolina</strong><span>Parque y Jardín Botánico</span></button>
       <button id="metro-to-usfq" class="menu-button mode-choice metro-fiction"><strong>USFQ · Cumbayá</strong><span>Ruta ficticia · Campus Santiago Gangotena</span></button>

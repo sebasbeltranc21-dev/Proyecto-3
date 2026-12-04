@@ -9,6 +9,9 @@ const quitoLightFiles = {
   garcia:{day:'quito-luz-garcia-dia.webp'},
   sanfrancisco:{day:'quito-san-francisco-dia.webp'},
   cuenca:{day:'quito-luz-cuenca-dia.webp',night:'quito-luz-cuenca-noche.webp'},
+  alabado:{night:'quito-alabado-noche.webp'},
+  'santa-clara':{night:'quito-santa-clara-noche.webp'},
+  bulevar:{night:'quito-bulevar-noche.webp'},
   santo:{day:'quito-luz-santo-dia.webp'},
   ronda:{day:'quito-ronda-dia.webp'},
   pasaje:{day:'quito-luz-pasaje-dia.webp'},
@@ -18,9 +21,12 @@ const quitoLightFiles = {
   espejo:{day:'quito-luz-espejo-dia.webp',night:'quito-luz-espejo-noche.webp'},
   teatro:{day:'quito-luz-teatro-dia.webp',night:'quito-luz-teatro-noche.webp'},
   sanblas:{day:'quito-luz-sanblas-dia.webp',night:'quito-luz-sanblas-noche.webp'},
+  basilica:{night:'quito-basilica-noche.webp'},
   panaderia:{night:'quito-luz-panaderia-noche.webp'},
   artesania:{night:'quito-luz-artesania-noche.webp'},
   alameda:{day:'quito-luz-alameda-dia.webp',night:'quito-luz-alameda-noche.webp'},
+  magdalena:{night:'quito-magdalena-noche.webp'},
+  'magdalena-plaza':{night:'quito-magdalena-plaza-noche.webp'},
   observatorio:{day:'quito-luz-observatorio-dia.webp'},
   ejido:{night:'quito-luz-ejido-noche.webp'},
   artistas:{night:'quito-luz-artistas-noche.webp'},
@@ -52,6 +58,9 @@ const quitoCorners = {
   mural:{room:'espejo',x:684,title:'Mural de Calle Espejo', clue:'Una firma escondida cerca de la Plaza del Teatro.'},
   garden:{room:'jardin',x:798,title:'Rincón de las orquídeas', clue:'Más allá de Lucía, al fondo del Jardín Botánico.'},
   'mural-pleno':{room:'asamblea-pleno',x:730,title:'Imagen de la Patria', clue:'Busca el mural en el Plenario Nela Martínez, en la Asamblea.'},
+  zaguan:{room:'alabado',x:195,title:'Zaguán del Alabado', clue:'Examina el arco del patio de la Casa del Alabado.'},
+  gargola:{room:'basilica',x:715,phase:'night',title:'Gárgola iluminada', clue:'De noche, sigue más allá del fotógrafo en la Basílica.'},
+  'parque-magdalena':{room:'magdalena-plaza',x:740,title:'Parque de La Magdalena', clue:'Camina hasta el otro lado del parque, pasando al librero.'},
 };
 const quitoGames = {
   rhythm:{title:'Compás de La Ronda', room:'ronda', x:368, art:24, phase:'night', instruction:'Pulsa la flecha cuando su nota llegue a la línea dorada. Acierta 8 de 12.'},
@@ -179,7 +188,7 @@ function quitoPointAvailable(point) {
 function addQuitoExpansionPoints(room,points) {
   for (const [id,corner] of Object.entries(quitoCorners)) {
     if (corner.room===room && !quitoProgress.corners.includes(id)) {
-      points.push({x:corner.x, corner:id, reach:42, label:'Mirar el detalle',use:()=>findQuitoCorner(id)});
+      points.push({x:corner.x, corner:id, phase:corner.phase, reach:42, label:'Mirar el detalle',use:()=>findQuitoCorner(id)});
     }
   }
   for (const [id,game] of Object.entries(quitoGames)) {

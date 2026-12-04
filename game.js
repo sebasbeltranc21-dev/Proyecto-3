@@ -291,6 +291,10 @@ const quitoCast = {
     moves:[{reach:72,warning:.26,damage:13},{reach:104,warning:.32,damage:17,lunge:315},{reach:113,warning:.46,damage:20,impact:true}] },
   valentina:{ name:'Valentina', art:36, color:'#f0ba92' },
   aurelio:{ name:'Aurelio', art:37, color:'#bbd7ea' },
+  amalia:{ name:'Amalia', art:42, color:'#f5c5a9' },
+  bruno:{ name:'Bruno', art:43, color:'#ffce7e' },
+  rosa:{ name:'Rosa', art:44, color:'#b8ead8' },
+  martin:{ name:'Martín', art:45, color:'#cbe59f' },
   ...quitoNightRivals,
 };
 const quitoChallenges = Object.keys(quitoCast).filter(id=>quitoCast[id].hp && !quitoCast[id].room);
@@ -299,7 +303,10 @@ const quitoBase = { ...duelExterior, city:'Quito · Centro Histórico', kitDrops
 const quitoLegislative = { ...quitoBase, city:'Quito · Palacio Legislativo',
   guide:'Pulsa E en las puertas y junto a los guías. Consulta la ruta con M.' };
 const metroStops = {
-  sanfrancisco:{ name:'San Francisco', area:'sanfrancisco', streetX:178, exitX:260, color:'#f2cb78' },
+  magdalena:{ name:'La Magdalena', area:'magdalena', streetX:162, exitX:251, color:'#f59a92',
+    arrival:'La Magdalena · Sal a la avenida y sigue los carteles hacia el parque.' },
+  sanfrancisco:{ name:'San Francisco', area:'sanfrancisco', streetX:178, exitX:260, color:'#f2cb78',
+    arrival:'San Francisco · Plaza a la izquierda, Bulevar 24 de Mayo al otro lado del andén.' },
   alameda:{ name:'La Alameda', area:'alameda', streetX:137, exitX:220, color:'#87dfc7' },
   ejido:{ name:'El Ejido', area:'ejido', streetX:132, exitX:216, color:'#9acaff',
     arrival:'El Ejido · Sal y sigue las flechas a la Asamblea.' },
@@ -310,7 +317,8 @@ const metroPaving = ['#212735','#3a4355','#424f61','#4b5869','#586577','#8593a4'
 const metroStationRooms = Object.fromEntries(Object.entries(metroStops).map(([id,stop]) => [`metro-${id}`,{
   ...quitoBase, city:stop.fictional?'Quito · Conexión ficticia':'Quito · Metro', name:`Estación ${stop.name}`, backdrop:'quito-estacion.webp',
   music:'localForecastElevator', pavingLine:.835, paving:metroPaving, station:id, boarding:601,
-  doors:[[91,stop.area,stop.exitX,132]],
+  doors:id==='sanfrancisco' ? [[91,stop.area,stop.exitX,132],[815,'pasaje-24',198,132]] :
+    [[91,stop.area,stop.exitX,132]],
 }]));
 const quitoRooms = {
   office:{ ...quitoBase, name:'Oficina presidencial', backdrop:'quito-oficina.webp', music:'panecillo', pavingLine:.755,
@@ -335,10 +343,26 @@ const quitoRooms = {
   sanfrancisco:{ ...quitoBase, name:'Plaza de San Francisco', backdrop:'quito-sanfrancisco.webp', music:'delfinoPlaza', pavingLine:.815,
     paving:['#2c2529','#51404b','#59515a','#645762','#695b60','#9c8994'],
     blocks:[[620,334,100,crates]], parcel:[669,334],
-    exits:{left:['garcia',980],right:['santo',123]}, doors:[[373,'cuenca',123,134],[metroStops.sanfrancisco.streetX,'metro-sanfrancisco',216,144]] },
+    exits:{left:['garcia',980],right:['santo',123]}, doors:[[373,'cuenca',233,134],[metroStops.sanfrancisco.streetX,'metro-sanfrancisco',216,144]] },
   cuenca:{ ...quitoBase, name:'Calle Cuenca', backdrop:'quito-cuenca.webp', music:'delfinoPlaza', pavingLine:.845,
     paving:['#39312a','#827051','#8b795c','#76624a','#99866c','#cbb290'],
-    blocks:[[618,348,108,table]], exits:{left:['sanfrancisco',455]}, doors:[[506,'mercado',169,142]] },
+    blocks:[[618,348,108,table]], exits:{left:['sanfrancisco',455],right:['santa-clara',121]},
+    exitSigns:{right:'SANTA CLARA'}, doors:[[149,'alabado',208,126],[506,'mercado',169,142]] },
+  alabado:{ ...quitoBase, name:'Casa del Alabado', backdrop:'quito-alabado-dia.webp', music:'biancoHills', pavingLine:.834,
+    paving:['#383638','#59524c','#776556','#9d8572','#b39b80','#d0b694'],
+    local:['amalia',599], doors:[[101,'cuenca',232,132]] },
+  'santa-clara':{ ...quitoBase, name:'Plaza de Santa Clara', backdrop:'quito-santa-clara-dia.webp', music:'delfinoPlaza', pavingLine:.80,
+    paving:['#393141','#555060','#716879','#898190','#9c95a1','#c0b6be'],
+    local:['rosa',485], exits:{left:['cuenca',782],right:['bulevar',125]},
+    exitSigns:{left:'CALLE CUENCA',right:'24 DE MAYO'}, doors:[] },
+  bulevar:{ ...quitoBase, name:'Bulevar 24 de Mayo', backdrop:'quito-bulevar-dia.webp', music:'delfinoPlaza', pavingLine:.80,
+    paving:['#383341','#59515f','#716677','#877b86','#a29aa0','#bfb5be'],
+    exits:{left:['santa-clara',779],right:['pasaje',783]}, exitSigns:{left:'SANTA CLARA',right:'LA RONDA'},
+    doors:[[187,'pasaje-24',704,142]] },
+  'pasaje-24':{ ...quitoBase, name:'Galería bajo la calle Cuenca', city:'Quito · Metro San Francisco',
+    backdrop:'quito-pasaje-24.webp', music:'localForecastElevator', pavingLine:.80,
+    paving:metroPaving, exits:{left:['metro-sanfrancisco',747],right:['bulevar',269]},
+    exitSigns:{left:'ANDÉN',right:'24 DE MAYO'}, doors:[] },
   santo:{ ...quitoBase, name:'Plaza de Santo Domingo', backdrop:'quito-santo-domingo.webp', music:'delfinoPlaza', pavingLine:.815,
     paving:['#242533','#454251','#514c58','#5b5560','#64616d','#96929d'],
     blocks:[[218,352,111,bench],[650,344,106,planter]],
@@ -349,7 +373,8 @@ const quitoRooms = {
     exits:{left:['santo',751],right:['plaza',126]}, doors:[[815,'pasaje',136,166]] },
   pasaje:{ ...quitoBase, name:'Pasaje de La Ronda', backdrop:'quito-pasaje-ronda.webp', music:'delfinoPlaza', pavingLine:.85,
     paving:['#292034','#3c2d40','#55445b','#62506a','#705b72','#9a839c'],
-    blocks:[[671,354,105,planter]], exits:{left:['ronda',711]}, doors:[[503,'cafe',169,140]] },
+    blocks:[[671,354,105,planter]], exits:{left:['ronda',711],right:['bulevar',780]},
+    exitSigns:{right:'24 DE MAYO'}, doors:[[503,'cafe',169,140]] },
   cafe:{ ...quitoBase, name:'Café de La Ronda', backdrop:'quito-cafe.webp', music:'biancoHills', pavingLine:.80,
     paving:['#472a38','#9e5c4c','#c18465','#8a5652','#bd8863','#f4ca9a'],
     local:['sol',598], doors:[[86,'pasaje',414,125]] },
@@ -368,7 +393,12 @@ const quitoRooms = {
     exits:{left:['espejo',754],right:['sanblas',123]}, doors:[] },
   sanblas:{ ...quitoBase, name:'Plaza de San Blas', backdrop:'quito-san-blas.webp', music:'delfinoPlaza', pavingLine:.875,
     paving:['#2b2633','#514852','#645662','#716371','#877884','#aea0ab'],
-    exits:{left:['teatro',751]}, doors:[[634,'panaderia',187,142]] },
+    exits:{left:['teatro',751],right:['basilica',122]}, exitSigns:{right:'BASÍLICA'}, doors:[[634,'panaderia',187,142]] },
+  basilica:{ ...quitoBase, name:'Basílica del Voto Nacional', city:'Quito · Loma de San Juan',
+    backdrop:'quito-basilica-dia.webp', music:'delfinoPlaza', pavingLine:.878, preserveSky:true,
+    paving:['#343749','#535866','#737787','#8b8d98','#9c99a3','#b9b5bc'],
+    local:['bruno',535], exits:{left:['sanblas',764],right:['alameda',101]},
+    exitSigns:{left:'SAN BLAS',right:'LA ALAMEDA'}, doors:[] },
   panaderia:{ ...quitoBase, name:'Panadería de San Blas', backdrop:'quito-panaderia.webp', music:'biancoHills', pavingLine:.84,
     paving:['#462e2e','#8c5041','#a46b51','#ad7455','#b7805f','#dcad75'],
     local:['elisa',609], doors:[[107,'sanblas',546,136]] },
@@ -377,7 +407,17 @@ const quitoRooms = {
     local:['tomas',603], doors:[[66,'espejo',393,132]] },
   alameda:{ ...quitoBase, name:'Parque La Alameda', city:'Quito · La Alameda', backdrop:'quito-alameda.webp', music:'equator', pavingLine:.80,
     paving:['#333735','#595f51','#626b5e','#797e68','#8a9079','#b0b39b'],
-    blocks:[[380,351,101,bench]], doors:[[metroStops.alameda.streetX,'metro-alameda',216,140],[701,'observatorio',181,146]] },
+    blocks:[[380,351,101,bench]], exits:{left:['basilica',782]}, exitSigns:{left:'BASÍLICA'},
+    doors:[[metroStops.alameda.streetX,'metro-alameda',216,140],[701,'observatorio',181,146]] },
+  magdalena:{ ...quitoBase, name:'Avenida Rodrigo de Chávez', city:'Quito · La Magdalena',
+    backdrop:'quito-magdalena-dia.webp', music:'delfinoPlaza', pavingLine:.80,
+    paving:['#37373a','#4f5259','#65686f','#81848a','#a1a3a9','#b6b5b7'],
+    exits:{right:['magdalena-plaza',125]}, exitSigns:{right:'EL PARQUE'},
+    doors:[[metroStops.magdalena.streetX,'metro-magdalena',216,142]] },
+  'magdalena-plaza':{ ...quitoBase, name:'Parque La Magdalena', city:'Quito · La Magdalena',
+    backdrop:'quito-magdalena-plaza-dia.webp', music:'lifeOfRiley', pavingLine:.828,
+    paving:['#35403d','#575c58','#717470','#858885','#9d9d94','#b4b3a9'],
+    local:['martin',560], exits:{left:['magdalena',751]}, exitSigns:{left:'METRO'}, doors:[] },
   observatorio:{ ...quitoBase, name:'Observatorio de Quito', city:'Quito · La Alameda', backdrop:'quito-observatorio.webp', music:'rosalina', pavingLine:.80,
     paving:['#2e2535','#5c3f46','#684b50','#775854','#815e58','#b18a70'],
     local:['maite',600], doors:[[108,'alameda',614,134]] },
@@ -440,6 +480,10 @@ const quitoRooms = {
 const quitoRoomTotal = Object.keys(quitoRooms).length-1;
 const metroTrainBoard = { lines:['METRO','ABORDAJE'], style:'esmalte', ink:'#ecfafd' };
 const metroExitBoard = { lines:['SALIDA'], style:'esmalte', ink:'#ecfafd' };
+const sanFranciscoExitBoards = {
+  sanfrancisco:{lines:['SALIDA A','LA PLAZA'],style:'esmalte',ink:'#ecfafd'},
+  'pasaje-24':{lines:['SALIDA A','24 DE MAYO'],style:'esmalte',ink:'#ecfafd'},
+};
 const campusExitBoard = { lines:['SALIDA','ACCESO'], style:'esmalte', ink:'#f3e2bc' };
 const quitoBoards = {
   patio:{ lines:['PALACIO DE','CARONDELET'], style:'bronce', ink:'#f8dfaa' },
@@ -448,6 +492,7 @@ const quitoBoards = {
   taller:{ lines:['TALLER','DE BOXEO'], ink:'#ffe4b4' },
   panaderia:{ lines:['PANADERÍA','SAN BLAS'], ink:'#fff0bc' },
   artesania:{ lines:['TIENDA DE','ARTESANÍAS'], ink:'#ffdeee' },
+  alabado:{ lines:['CASA DEL','ALABADO'], style:'bronce', ink:'#f8dfaa' },
   observatorio:{ lines:['OBSERVATORIO','DE QUITO'], style:'bronce', ink:'#f1e3ff' },
   artistas:{ lines:['PASEO DE','LOS ARTISTAS'], style:'bronce', ink:'#fff0b4' },
   'asamblea-plaza':{ lines:['PLAZA JUAN','MONTALVO'], style:'bronce', ink:'#e8f5ef' },
@@ -851,12 +896,14 @@ function visitQuito(room, x, score=state?.score ?? 0) {
     const campusExit = room==='campus' && to==='acceso-usfq';
     const officeExit = room==='office';
     const heading = stage.station || campusExit || officeExit || (room==='asamblea-vestibulo' && to==='asamblea-plaza') ? 'Salir' : 'Entrar';
-    const isStation = Boolean(quitoRooms[to].station);
+    const metro = Boolean(quitoRooms[to].station) || room==='bulevar' && to==='pasaje-24';
     const streetSign = room==='plaza' && to==='espejo' ? 'espejo' : to==='cuenca' ? 'cuenca' : null;
-    const board = streetSign==='espejo' ? espejoBoard : stage.station ? metroExitBoard :
+    const exitBoard = stage.station==='sanfrancisco' ? sanFranciscoExitBoards[to] : metroExitBoard;
+    const board = streetSign==='espejo' ? espejoBoard : stage.station ? exitBoard :
       campusExit ? campusExitBoard : officeExit ? null : quitoBoards[to];
-    return { x:at, door:true, metro:isStation, streetSign, reach:width/2, board,
-      boardOffset:streetSign==='espejo' ? 41 : campusExit ? -50 : 66, label:`${heading} · ${quitoRooms[to].name}`,
+    const name = to==='pasaje-24' ? (stage.station ? 'Bulevar 24 de Mayo' : 'Metro · San Francisco') : quitoRooms[to].name;
+    return { x:at, door:true, metro, streetSign, reach:width/2, board,
+      boardOffset:streetSign==='espejo' ? 41 : campusExit ? -50 : 66, label:`${heading} · ${name}`,
       use:() => visitQuito(to,spawn) };
   });
   if (stage.boarding) points.push({ x:stage.boarding, door:true, reach:87, board:metroTrainBoard,
@@ -909,7 +956,11 @@ function openQuitoMetro() {
 function boardQuitoMetro(to) {
   if (shownDialog()!==$('quito-metro-dialog') || !state?.stage.station ||
       state.stage.station===to || !Object.hasOwn(metroStops,to)) return;
-  const trip = { to, duration:4.8 };
+  const from = state.stage.station;
+  const stops = Object.keys(metroStops);
+  const direction = metroStops[from].fictional || metroStops[to].fictional ? 'RUTA FICTICIA' :
+    stops.indexOf(to)>stops.indexOf(from) ? 'HACIA EL NORTE' : 'HACIA EL SUR';
+  const trip = { to, direction, duration:4.8 };
   const score = state.score;
   $('quito-metro-dialog').close();
   startMatch(score,null,null,{room:'tren',x:386,points:[],target:null,trip});
@@ -972,6 +1023,12 @@ function talkQuito(id) {
     camila:won?'¡Buen asalto! Cuando quieras hacemos la revancha.':'Soy Camila. ¿Te animas a un asalto de práctica aquí, junto al césped del Cuadrángulo?',
     valentina:'¡Bienvenido al Palacio Legislativo! Sigue el cartel de Archivo-Biblioteca para visitar la colección. Más a la derecha empieza el recorrido de los salones hasta el Pleno.',
     aurelio:'Aquí guardamos actas, publicaciones y documentos legislativos. Me gusta rastrear cómo cambió una ley entre su primer borrador y la votación.',
+    amalia:'Bienvenido al Alabado. El arco del zaguán que acabas de cruzar tiene una bóveda de media cúpula. En las salas, fíjate en las formas de los vasos de cerámica.',
+    bruno:quitoNight() ?
+      'Ahora se distinguen mejor las gárgolas con los focos. Busca la tortuga en el costado de la Basílica.' :
+      'Estoy buscando la mejor luz para las torres. Vuelve al anochecer y verás cómo resaltan los animales tallados en la piedra.',
+    rosa:'Por la Cuenca llegas a la Casa del Alabado. Si sigues al otro lado de la plaza, bajas al Bulevar 24 de Mayo y encuentras el otro acceso al Metro.',
+    martin:'Mi parte favorita del barrio es este parque, frente a la iglesia. La estación queda al otro lado de la avenida Rodrigo de Chávez. Sigue el cartel del Metro para volver.',
     maribel:'El teatro cierra, pero yo entreno un rato más. ¿Probamos un asalto entre los faroles?',
     simon:'Cuando empieza la música hago mi última ronda por La Ronda. ¿Te mides conmigo?',
     farolera:'Tu pasaporte ya tiene historias para contar. Te esperaba al calor de estos faroles.',
@@ -2462,15 +2519,17 @@ function drawEmbers(stage,time) {
 }
 
 function drawRoomPlane(room, ground, x=0) {
-  const { end,pavingLine } = state.stage;
+  const { end,pavingLine,preserveSky } = state.stage;
   const width = end+100;
   const seam = FLOOR-17;
   const cut = Math.round(room.naturalHeight*pavingLine);
-  const top = Math.max(0,cut-Math.round(seam*room.naturalWidth/width));
   if (ground) {
     const depth = Math.min(room.naturalHeight-cut,Math.round((H-seam)*room.naturalWidth/width));
     ctx.drawImage(room,0,cut,room.naturalWidth,depth,x,seam,width,H-seam);
-  } else ctx.drawImage(room,0,top,room.naturalWidth,cut-top,x,0,width,seam);
+  } else {
+    const top = preserveSky ? 0 : Math.max(0,cut-Math.round(seam*room.naturalWidth/width));
+    ctx.drawImage(room,0,top,room.naturalWidth,cut-top,x,0,width,seam);
+  }
 }
 
 function drawBackground(worldOffset = 0) {
@@ -3273,9 +3332,9 @@ function drawQuitoMetro() {
     ctx.restore();
   }
   drawQuitoSignArt(quitoSignArt.estacion,W/2,76,356,44);
-  label(`PRÓXIMA PARADA · ${stop.name.toUpperCase()}`,480,71,'#ecf6ff',14);
-  rect(326,86,308,4,'#35465d');
-  rect(326,86,Math.round(308*progress),4,stop.color);
+  drawQuitoSignLabel([`DESTINO · ${stop.name.toUpperCase()}`,quito.trip.direction],W/2,72,'#ecf6ff',12,284);
+  rect(326,88,308,3,'#35465d');
+  rect(326,88,Math.round(308*progress),3,stop.color);
 }
 
 function drawQuitoGuitar(x,y) {
@@ -3356,7 +3415,7 @@ function drawQuito() {
       drawQuitoGuitar(x-4,FLOOR-20);
       drawGuitarMarker(x,FLOOR-54);
     }
-    if (point.metro) drawMetroEntrance(point.x,quito.room==='sanfrancisco',active);
+    if (point.metro) drawMetroEntrance(point.x,['sanfrancisco','bulevar'].includes(quito.room),active);
     if (point.streetSign==='cuenca') drawQuitoExitArrow(point.x,0,active,'CALLE CUENCA');
     if (point.board) {
       const x = Math.min(point.x+(point.boardOffset ?? 66),stage.end+21);
