@@ -160,7 +160,12 @@ function updateQuitoHour() {
 }
 
 function changeQuitoHour(time) {
+  const priorHour = quitoNight();
+  const priorArt = quitoAlternateBackdrop() ?? roomBackdrops.get(state.stage);
   quitoProgress.time = time;
+  if (priorHour!==quitoNight() && priorArt?.complete && priorArt.naturalWidth) {
+    state.quito.lightChange = {from:priorArt,at:state.clock};
+  }
   quitoProgress.x = state.player.x;
   rememberQuito();
   updateQuitoTarget();
@@ -670,6 +675,7 @@ function drawQuitoExtraPerson(art,x,{filter='none',guitar=false,gesture=true}={}
   const tick = Math.floor(age*5+x*.02);
   const beat = tick%7;
   const pose = motionReduced ? motion.idle : gesture && beat<2 ? motion.gesture : beat<4 ? motion.alert : motion.idle;
+  drawContactShadow(x,FLOOR,36,6,.46);
   ctx.save();
   ctx.translate(x,FLOOR);
   ctx.scale(Math.sign(state.player.x-x)||-1,1);
@@ -730,10 +736,7 @@ function drawQuitoFurnitureAsset(id,x,ground) {
   if (!art?.complete || !art.naturalWidth) return;
   const {height} = quitoOfficeFiles[id];
   const width = Math.round(height*art.naturalWidth/art.naturalHeight);
-  ctx.fillStyle = '#2c182772';
-  ctx.beginPath();
-  ctx.ellipse(x+3,ground,Math.round(width*.46),Math.max(3,Math.floor(width*.07)),0,0,Math.PI*2);
-  ctx.fill();
+  drawContactShadow(x,ground,width*.91,Math.max(5,Math.round(width*.12)),.43);
   ctx.drawImage(art,Math.round(x-width/2),ground-height,width,height);
 }
 

@@ -554,6 +554,11 @@ const duelRevealTime = .32;
 const medkitLandingTime = .38;
 const knockoutFallTime = motionReduced ? .33 : .62;
 const knockoutHoldTime = motionReduced ? .18 : .32;
+const roomRevealTime = motionReduced ? .15 : .29;
+const roomLightTime = motionReduced ? .15 : .38;
+// Distance from the react frame's center to its left edge. The frame rotates
+// onto that edge when a neighborhood rival uses the fallback defeat pose.
+const fallbackFallEdges = {24:88,25:82,26:103,27:79,28:70,32:77,33:72,34:99,35:98};
 const stageCoins = stages.map((stage,index) => stage.blocks.flatMap(([x,y,w],block) =>
   [.25,.5,.75].map((part,slot) => ({ id:`${index}/${block}/${slot}`,x:x+w*part,y:y-34 }))));
 const coinIds = new Set(stageCoins.flat().map(coin => coin.id));
@@ -651,12 +656,28 @@ const soundtrack = {
 };
 const campaignMusic = [soundtrack.carondelet, soundtrack.panecillo, soundtrack.equator, soundtrack.penas,
   soundtrack.barranco, soundtrack.quilotoa, soundtrack.waterfall, soundtrack.tortuga, soundtrack.siege, soundtrack.siege];
-const music = $('soundtrack');
-music.volume = .36;
+// Integrated loudness of the source files. Apply gain at playback to keep the
+// edited starts, loops and dynamics of the supplied recordings.
+const trackLoudness = {
+  'cumbia-chonera.mp3':-10.68, 'quito-eden-de-maravillas.mp3':-11.21, 'el-aguacate.mp3':-13.75,
+  'pobre-corazon-inicio.mp3':-16.21, 'chola-cuencana.mp3':-13.14, 'vasija-de-barro.mp3':-20.01,
+  'ambato-instrumental.mp3':-8.05, 'gilda-inicio.mp3':-13.34, 'dottore-beta.mp3':-16.38,
+  'bowser-battle-theme.mp3':-13.51, 'bowser-brawl.mp3':-13.31, 'enter-bowser-jr.mp3':-13.32,
+  'rosalina-in-the-observatory.mp3':-20.12, 'casino-delfino.mp3':-19.68, 'delfino-plaza.mp3':-19.60,
+  'bianco-hills.mp3':-16.62, 'noki-bay.mp3':-17.68, 'boss-battle.mp3':-16.92,
+  'life-of-riley.mp3':-17.68, 'sidewalk-shade.mp3':-14.76, 'jazz-brunch.mp3':-17.82,
+  'carefree.mp3':-20.19, 'lobby-time.mp3':-16.84, 'local-forecast-elevator.mp3':-19.24, 'bossa-antigua.mp3':-21.66,
+};
+const musicChannels = ['soundtrack','soundtrack-transition'].map(id=>({
+  element:$(id),file:null,volume:0,level:0,target:0,gain:null,
+}));
 let musicEnabled = true;
 let effectsEnabled = true;
 let soundUnlocked = false;
-let loadedTrack;
+let selectedMusic = null;
+let musicRequest = 0;
+let musicDuck = 1;
+let musicDuckUntil = 0;
 try {
   const previous = localStorage.getItem('plaza-sound');
   musicEnabled = (localStorage.getItem('plaza-music') ?? previous) !== 'off';
@@ -669,30 +690,103 @@ function storyMusic() {
   return soundtrack[(rivals[0].bossPhase===2 && stage.finalPhaseMusic) || stage.music];
 }
 
+function applyMusicLevel(channel, immediate=false) {
+  const volume = channel.volume*channel.level*musicDuck;
+  if (channel.gain) {
+    const value = channel.gain.gain;
+    if (immediate) {
+      value.cancelScheduledValues(audio.currentTime);
+      value.setValueAtTime(volume,audio.currentTime);
+    } else value.setTargetAtTime(volume,audio.currentTime,.012);
+  } else if (Math.abs(channel.element.volume-volume)>.001 || !volume) channel.element.volume = volume;
+}
+
+function connectMusicMix() {
+  // Desktop copies opened directly from disk can play on the media element.
+  if (!['http:','https:'].includes(location.protocol)) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state==='suspended') audio.resume().catch(()=>{});
+    for (const channel of musicChannels) {
+      const gain = audio.createGain();
+      gain.gain.value = 0;
+      audio.createMediaElementSource(channel.element).connect(gain).connect(audio.destination);
+      channel.element.volume = 1;
+      channel.gain = gain;
+    }
+  } catch {}
+}
+
+function stopMusicMix() {
+  musicRequest++;
+  for (const channel of musicChannels) {
+    channel.target = channel.level = 0;
+    if (!channel.element.paused) channel.element.pause();
+    applyMusicLevel(channel,true);
+  }
+}
+
+function updateMusicMix(dt) {
+  const ducking = performance.now()<musicDuckUntil;
+  const nextDuck = ducking ? .69 : 1;
+  const duckRate = ducking ? 16 : 1.85;
+  const duckStep = clamp(nextDuck-musicDuck,-dt*duckRate,dt*duckRate);
+  musicDuck += duckStep;
+  for (const channel of musicChannels) {
+    const {element,level,target} = channel;
+    if (element.paused) continue;
+    if (channel!==selectedMusic && !target && !level) { element.pause(); continue; }
+    if (level===target && !duckStep) continue;
+    channel.level += clamp(target-level,-dt/.28,dt/.32);
+    applyMusicLevel(channel);
+    if (channel!==selectedMusic && channel.level===0) element.pause();
+  }
+}
+
 function syncMusic(restart = false) {
   const [file, name, style] = currentScreen === 'match' ?
     (state.mode === 'duel' ? soundtrack.duel : state.mode === 'story' ? storyMusic() :
       state.quito ? soundtrack[quitoSerenade() ? 'barranco' : (state.quito.record ?? state.stage.music)] : campaignMusic[stageIndex]) : soundtrack.title;
   $('track-name').textContent = name;
   $('track-style').textContent = style;
-  if (restart && loadedTrack === file) music.currentTime = 0;
   const activity = state?.quito?.activity;
   if (!soundUnlocked || !musicEnabled || document.hidden || (activity?.id==='rhythm' && activity.mode==='play') ||
       (state && !['playing','story-scene','quito-talk','knockout'].includes(state.status))) {
-    if (!music.paused) music.pause();
+    stopMusicMix();
     return;
   }
-  if (loadedTrack !== file) {
-    music.src = asset(file);
-    loadedTrack = file;
-  }
-  if (music.paused) music.play().catch(() => {});
+  const changed = selectedMusic?.file!==file;
+  const channel = musicChannels.find(item=>item.file===file) ??
+    musicChannels.reduce((quietest,item)=>{
+      const quieter = item.level<quietest.level || (item.level===quietest.level && quietest===selectedMusic);
+      return quieter ? item : quietest;
+    });
+  const {element} = channel;
+  if (!changed && !restart && !element.paused) return;
+  const request = ++musicRequest;
+  selectedMusic = channel;
+  if (channel.file!==file) {
+    element.pause();
+    channel.file = file;
+    channel.volume = Math.min(.64,10**((-25.5-(trackLoudness[file] ?? -16))/20));
+    channel.target = channel.level = 0;
+    applyMusicLevel(channel,true);
+    element.src = asset(file);
+  } else if (changed || restart) element.currentTime = 0;
+  element.play().then(()=>{
+    if (request!==musicRequest) return;
+    for (const item of musicChannels) item.target = Number(item===channel);
+  }).catch(()=>{});
 }
 
 function unlockSound(event) {
   if (!event.isTrusted || event.repeat) return;
-  soundUnlocked = true;
-  if (music.paused) syncMusic();
+  if (!soundUnlocked) {
+    soundUnlocked = true;
+    connectMusicMix();
+  }
+  if (audio?.state==='suspended') audio.resume().catch(()=>{});
+  if (!selectedMusic || selectedMusic.element.paused) syncMusic();
 }
 
 function updateSoundSettings() {
@@ -730,6 +824,8 @@ function tone(kind) {
 
 function impactSound(heavy = false) {
   if (!effectsEnabled) return;
+  const landing = heavy==='landing';
+  musicDuckUntil = Math.max(musicDuckUntil,performance.now()+(heavy?126:72));
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') audio.resume().catch(() => {});
@@ -742,9 +838,9 @@ function impactSound(heavy = false) {
     const bass = audio.createOscillator();
     const body = audio.createGain();
     bass.type = 'triangle';
-    bass.frequency.setValueAtTime(heavy?164:218,time);
-    bass.frequency.exponentialRampToValueAtTime(heavy?53:84,time+.078);
-    body.gain.setValueAtTime(heavy?.14:.105,time);
+    bass.frequency.setValueAtTime(landing?112:heavy?164:218,time);
+    bass.frequency.exponentialRampToValueAtTime(landing?43:heavy?53:84,time+.078);
+    body.gain.setValueAtTime(landing?.17:heavy?.14:.105,time);
     body.gain.exponentialRampToValueAtTime(.001,time+.085);
     bass.connect(body).connect(audio.destination);
     bass.start(time); bass.stop(time+.09);
@@ -753,8 +849,8 @@ function impactSound(heavy = false) {
     const bite = audio.createGain();
     noise.buffer = impactNoise;
     snap.type = 'bandpass';
-    snap.frequency.value = heavy?830:1460;
-    bite.gain.setValueAtTime(heavy?.16:.10,time);
+    snap.frequency.value = landing?440:heavy?830:1460;
+    bite.gain.setValueAtTime(landing?.095:heavy?.16:.10,time);
     bite.gain.exponentialRampToValueAtTime(.001,time+.068);
     noise.connect(snap).connect(bite).connect(audio.destination);
     noise.start(time);
@@ -1157,6 +1253,7 @@ function createRival({ x, hp, order=0, ledge=null, party=null, sprite, opponent=
 function startMatch(score = 0, opponent = null, story = null, quito = null) {
   const versus = opponent !== null;
   const stage = quito ? quitoRooms[quito.room] : versus ? duelArenas[0] : story ? storyRooms[story.index] : stages[stageIndex];
+  const revealRoom = Boolean(state && currentScreen==='match' && state.stage!==stage && !story && !versus);
   const character = characters[characterIndex];
   const parties = versus || story || quito ? null : stage.parties?.filter(party => party !== character.party);
   const platforms = stage.blocks.map(([x,y,w,art]) => ({ x,y,w,art }));
@@ -1179,7 +1276,7 @@ function startMatch(score = 0, opponent = null, story = null, quito = null) {
   const kitDrops = stage.kitDrops ? { nextAt:stage.duel ? Infinity : stage.kitDrops.first, nextPad:0, active:null } : null;
   state = { stage, character, opponent, quito, mode:quito?'quito':versus?'duel':story?'story':'campaign', score:score+tokens.filter(token=>token.used).length*20, startScore:score, platforms, walls, surfaces, rivals, tokens, medkits, kitDrops,
     bombs:[], sweeps:[], projectiles:[], effects:[], particles:[], clock:0, camera:0, status:story?'story-scene':'playing', combo:0, comboLeft:0, notice:'', noticeTime:0, shake:0, freeze:0, resultAge:0, duelStarted:false, exitArmed:true, exitRewarded:false,
-    duelEscape:null, duelArrivalUntil:0, knockout:null,
+    duelEscape:null, duelArrivalUntil:0, knockout:null, revealRoom,
     storyIndex:story?.index,storyScene:null,storyRevealUntil:0,storyClearAt:null,
     player:{ x:quito?.x ?? (versus?245:128),y:FLOOR,vx:0,vy:0,face:1,hp:story?.player?.hp ?? 100,focus:story?.player?.focus ?? (versus?50:0),grounded:true, wall:0, coyote:0, jumpBuffer:0, jumpAge:0, dash:0,dashWait:0,dashBuffer:0,inv:0,airLock:0, hurt:0, airborneStrike:false, strike:null, buffer:null, chain:-1, chainUntil:0, walking:false, stride:0, landing:0 } };
   if (quito) state.camera = clamp(state.player.x-335,0,stage.end-W+100);
@@ -1202,7 +1299,7 @@ function startMatch(score = 0, opponent = null, story = null, quito = null) {
   publicStatus();
   draw();
   canvas.focus({ preventScroll:true });
-  tone('pick');
+  if (!revealRoom || !quito) tone('pick');
 }
 
 function menu() {
@@ -1399,13 +1496,13 @@ function effect(x,y,text,color,kind='text', face=1) {
 
 function beginKnockout(actor, direction) {
   const { stage,duelStarted } = state;
-  const surface = surfaceBelow(actor.x,actor.y,8);
   const arena = duelStarted ? stage.duel : null;
-  const left = surface?.x ?? arena?.left ?? 24;
-  const right = surface ? surface.x+surface.w : arena?.right ?? stage.end+30;
+  const left = arena?.left ?? 24;
+  const right = arena?.right ?? stage.end+30;
   const fallDirection = Math.sign(direction) || -actor.face;
   const targetX = clamp(actor.x+fallDirection*(motionReduced ? 10 : 38),Math.min(left,actor.x),Math.max(right,actor.x));
-  actor.defeat = { age:0, x:actor.x, y:actor.y, targetX, floor:surface?.y ?? FLOOR, direction:fallDirection };
+  const support = surfaceBelow(targetX,actor.y);
+  actor.defeat = { age:0, x:actor.x, y:actor.y, targetX, floor:support?.y ?? FLOOR, direction:fallDirection, landed:false };
   actor.walking = false;
   actor.ready = false;
   state.knockout = actor;
@@ -1418,7 +1515,6 @@ function updateKnockout(dt) {
   if (state.freeze > 0) { state.freeze -= dt; return; }
   const { knockout:actor, player } = state;
   const { defeat } = actor;
-  const previousAge = defeat.age;
   defeat.age += dt;
   state.clock += dt;
   state.shake = Math.max(0,state.shake-dt);
@@ -1435,13 +1531,18 @@ function updateKnockout(dt) {
   const progress = Math.min(1,defeat.age/knockoutFallTime);
   const lift = motionReduced ? 0 : 23*Math.sin(progress*Math.PI);
   actor.x = defeat.x+(defeat.targetX-defeat.x)*(1-(1-progress)**2);
-  actor.y = defeat.floor+(defeat.y-defeat.floor)*(1-progress**2)-lift;
+  const supportY = surfaceBelow(actor.x,defeat.y)?.y ?? FLOOR;
+  const fallY = defeat.floor+(defeat.y-defeat.floor)*(1-progress**2)-lift;
+  actor.y = progress===1 ? defeat.floor : Math.min(fallY,supportY);
   const screenX = clamp(actor.x-state.camera,96,W-96);
   const cameraTarget = clamp(actor.x-screenX,0,state.stage.end-W+100);
   state.camera += (cameraTarget-state.camera)*Math.min(1,dt*10);
-  if (previousAge<knockoutFallTime && progress===1) {
+  if (!defeat.landed && progress===1) {
+    defeat.landed = true;
+    actor.grounded = true;
     const color = actor===player ? state.character.color : actor.color;
     effect(actor.x,actor.y-2,'',color,'dust',defeat.direction);
+    impactSound('landing');
     if (!motionReduced) burst(actor.x,actor.y-4,color,7);
   }
   if (defeat.age < knockoutFallTime+knockoutHoldTime) return;
@@ -2529,13 +2630,27 @@ function drawRoomPlane(room, ground, x=0) {
   }
 }
 
+function drawRoomLayer(base,ground,x=0) {
+  const alternate = state.quito ? quitoAlternateBackdrop() : null;
+  const room = alternate?.complete && alternate.naturalWidth ? alternate : base;
+  if (!room?.complete || !room.naturalWidth) return false;
+  drawRoomPlane(room,ground,x);
+  const lighting = state.quito?.lightChange;
+  if (lighting && lighting.from!==room && state.clock-lighting.at<roomLightTime) {
+    ctx.save();
+    ctx.globalAlpha *= 1-(state.clock-lighting.at)/roomLightTime;
+    drawRoomPlane(lighting.from,ground,x);
+    ctx.restore();
+  }
+  return true;
+}
+
 function drawBackground(worldOffset = 0) {
   const { stage,camera,clock } = state;
   const room = roomBackdrops.get(stage);
   if (stage.pavingLine !== undefined) {
-    const backdrop = state.quito ? quitoAlternateBackdrop() ?? room : room;
     rect(0,0,W,H,stage.tint);
-    if (backdrop?.complete && backdrop.naturalWidth) drawRoomPlane(backdrop,false,worldOffset);
+    drawRoomLayer(room,false,worldOffset);
     return;
   }
   if (room?.complete && room.naturalWidth) {
@@ -2607,12 +2722,12 @@ function drawFallbackPaving() {
 
 function drawGround() {
   const base = roomBackdrops.get(state.stage);
-  const room = state.quito ? quitoAlternateBackdrop() ?? base : base;
-  if (room?.complete && room.naturalWidth) {
-    if (state.stage.pavingLine !== undefined) drawRoomPlane(room,true);
+  if (base) {
+    if (state.stage.pavingLine!==undefined) {
+      if (!drawRoomLayer(base,true)) drawFallbackPaving();
+    } else if (!base.complete || !base.naturalWidth) drawFallbackPaving();
     return;
   }
-  if (room) { drawFallbackPaving(); return; }
   const tile = floors[stageIndex];
   if (!tile.complete || !tile.naturalWidth) { drawFallbackPaving(); return; }
   const { camera,stage } = state;
@@ -2631,6 +2746,22 @@ function drawGround() {
   }
 }
 
+function drawContactShadow(x,y,width,depth,strength,surface=null) {
+  if (width<2 || depth<1 || strength<=0) return;
+  ctx.save();
+  if (surface) {
+    ctx.beginPath();
+    ctx.rect(surface.x,y-depth,surface.w,depth*2);
+    ctx.clip();
+  }
+  ctx.globalAlpha *= strength;
+  rect(x-width*.42,y-depth*.32,width*.84,depth,'#1e142b');
+  rect(x-width*.5,y-depth*.1,width,depth*.53,'#1e142b');
+  ctx.globalAlpha *= .67;
+  rect(x-width*.30,y-depth*.48,width*.6,depth*.89,'#0e0a17');
+  ctx.restore();
+}
+
 function furnitureBounds(object) {
   const [rim,inset] = state.stage.furnitureCuts[object.art];
   const height = (FLOOR-object.y)/(1-rim);
@@ -2641,10 +2772,7 @@ function furnitureBounds(object) {
 function drawFurniture(object) {
   const { x,y,width,height } = furnitureBounds(object);
   const sprite = furnitureSheets[state.stage.propSet ?? stageIndex];
-  ctx.fillStyle = '#17102272';
-  ctx.beginPath();
-  ctx.ellipse(x+width*.5,FLOOR+2,width*.53,Math.min(6,height*.1),0,0,Math.PI*2);
-  ctx.fill();
+  drawContactShadow(x+width*.5,FLOOR,width*.91,Math.min(11,height*.14),.38);
   if (sprite.complete && sprite.naturalWidth) {
     ctx.drawImage(sprite,(object.art%3)*256,Math.floor(object.art/3)*224,256,224,
       Math.round(x),Math.round(y),Math.round(width),FLOOR-Math.round(y));
@@ -2670,12 +2798,16 @@ function drawMedkit(kit) {
   const { x } = kit;
   const clock = state.clock;
   const landing = kit.landsAt === undefined ? 0 : clamp((kit.landsAt-clock)/medkitLandingTime,0,1);
-  const y = kit.y+(motionReduced ? 0 : Math.round(Math.sin(clock*4+x*.04)*3-42*landing*landing));
+  const dropHeight = motionReduced ? 0 : 42*landing*landing;
+  const y = kit.y+5-Math.round(dropHeight);
+  const ground = kit.y+22;
+  const support = surfaceBelow(x,ground,4);
+  drawContactShadow(x,ground,34-dropHeight*.28,4,.33-dropHeight*.003,support);
   if (kit.expiresAt !== undefined) {
     const remaining = clamp((kit.expiresAt-clock)/state.stage.kitDrops.lifetime,0,1);
     const glow = remaining<.25 ? '#f9c176' : '#a4ffe0';
-    rect(x-23,kit.y+17,46,4,'#132638');
-    rect(x-22,kit.y+18,Math.max(1,Math.round(44*remaining)),2,glow);
+    rect(x-23,ground+3,46,4,'#132638');
+    rect(x-22,ground+4,Math.max(1,Math.round(44*remaining)),2,glow);
     label('BOTIQUÍN',x,y-25,glow,12);
   }
   rect(x-10,y-17,20,9,'#15243b');
@@ -2802,41 +2934,41 @@ function drawLocomotion(actor,isPlayer,sheet) {
   if (sheet.complete===false || !(sheet.naturalWidth ?? sheet.width)) return false;
   const pose = locomotionPose(actor,isPlayer);
   const breathing = !motionReduced && (pose===motion.idle || pose===motion.alert);
-  const step = pose<4;
-  const offset = step && pose%2 ? -2 : 0;
   const scale = actorMotionScale(actor,isPlayer);
   let sy = breathing ? 1+Math.sin(state.clock*7+(actor.phase ?? 0))*.028 : 1;
   if (!isPlayer && pose===motion.brace) sy -= Math.min(.12,Math.max(0,.27-actor.windup)*.45);
   if (pose===motion.land) sy = .93+(1-clamp(actor.landing/.16,0,1))*.07;
   const recoil = !isPlayer && pose===motion.react ? -Math.round(Math.max(0,actor.hit)*18) : 0;
-  drawPose(sheet,pose,recoil,offset,1,sy,scale);
+  drawPose(sheet,pose,recoil,0,1,sy,scale);
   return true;
 }
 
 function drawDefeatPose(actor,img,isPlayer,face,height) {
-  const { age,direction } = actor.defeat;
+  const { age,direction,landed } = actor.defeat;
   const progress = Math.min(1,age/knockoutFallTime);
   const art = isPlayer ? state.character.art : actor.sprite;
   const scale = actorMotionScale(actor,isPlayer);
   const knockoutSheet = knockoutSheets[art];
   if (knockoutSheet?.complete && knockoutSheet.naturalWidth) {
-    const frame = motionReduced ? (progress<.60 ? 0 : 3) : progress<.19 ? 0 : progress<.48 ? 1 : progress<.84 ? 2 : 3;
+    const frame = landed ? 3 : motionReduced ? 0 : progress<.19 ? 0 : progress<.48 ? 1 : 2;
     drawPose(isPlayer ? quitoOutfitSheet(knockoutSheet) : knockoutSheet,frame,0,0,1,1,scale);
     return;
   }
 
   const fall = clamp((progress-.10)/.90,0,1);
-  const tilt = Math.PI*.48*(motionReduced ? Number(progress>=.60) : fall**1.45);
+  const tilt = Math.PI*.5*(motionReduced ? Number(landed) : fall**1.45);
   const pivot = 93*scale;
-  ctx.translate(0,-Math.round(pivot*Math.cos(tilt)+69*scale*Math.sin(tilt)));
-  ctx.rotate(tilt*direction*face);
   const source = motionSheets[art];
   const sheet = isPlayer ? quitoOutfitSheet(source) : source;
-  if (sheet?.complete!==false && (sheet?.naturalWidth ?? sheet?.width)) {
+  const ready = sheet?.complete!==false && (sheet?.naturalWidth ?? sheet?.width);
+  const width = height*img.naturalWidth/img.naturalHeight;
+  const edge = ready ? (fallbackFallEdges[art] ?? 89)*scale : width/2;
+  ctx.translate(0,-Math.ceil(pivot*Math.cos(tilt)+edge*Math.sin(tilt)));
+  ctx.rotate(tilt*direction*face);
+  if (ready) {
     const pose = progress<.21 || progress>=1 ? motion.react : progress<.48 ? motion.brace : motion.fall;
     drawPose(sheet,pose,0,pivot,1,1,scale);
   } else {
-    const width = height*img.naturalWidth/img.naturalHeight;
     ctx.drawImage(img,-width/2,pivot-height,width,height);
   }
 }
@@ -2979,10 +3111,11 @@ function drawSprite(actor,img,isPlayer) {
   const height = isPlayer ? 105 : actor.boss ? 134 : actor.assemblyLeader ? 106 : 89;
   const opacity = !isPlayer && actor.done && !actor.defeat ? clamp(actor.fade/.45,0,1) : 1;
   if (opacity <= 0) return;
-  const shadowY = surfaceBelow(actor.x,actor.y,8)?.y ?? FLOOR;
-  const proximity = clamp(1-(shadowY-actor.y)/240,.38,1);
-  ctx.globalAlpha = opacity*.54*proximity;
-  ctx.fillStyle = '#130c20'; ctx.beginPath(); ctx.ellipse(actor.x,shadowY-1,30*proximity,5,0,0,Math.PI*2); ctx.fill();
+  const surface = surfaceBelow(actor.x,actor.y,isPlayer?11:8);
+  const shadowY = surface?.y ?? FLOOR;
+  const proximity = clamp(1-(shadowY-actor.y)/188,.28,1);
+  const projectedWidth = (actor.defeat?.landed ? 188 : 78)*actorMotionScale(actor,isPlayer);
+  drawContactShadow(actor.x,shadowY,projectedWidth*(.68+.32*proximity),actor.defeat?.landed?8:6,opacity*.50*proximity,surface);
   ctx.globalAlpha = opacity;
   ctx.save();
   ctx.translate(Math.round(actor.x),Math.round(actor.y));
@@ -3235,8 +3368,7 @@ function drawQuitoSignLabel(lines,x,y,color,maxSize,maxWidth) {
 }
 
 function drawQuitoSignShadow(x,width) {
-  rect(x-width/2,FLOOR-2,width,4,'#1c15245e');
-  rect(x-width*.42,FLOOR+2,width*.84,2,'#1c152434');
+  drawContactShadow(x,FLOOR,width*.91,7,.36);
 }
 
 function drawQuitoBoard(x,{lines,style='madera',ink},active) {
@@ -3278,12 +3410,11 @@ function drawQuitoCampusDetails() {
   if (campusStatueArt.complete && campusStatueArt.naturalWidth) {
     const height = 117;
     const width = Math.round(height*campusStatueArt.naturalWidth/campusStatueArt.naturalHeight);
-    rect(x-33,base-2,66,5,'#34303c99');
-    rect(x-26,base+3,52,3,'#34303c54');
+    drawContactShadow(x,base,width*.92,8,.46);
     ctx.drawImage(campusStatueArt,x-Math.round(width/2),base-height,width,height);
   }
   for (const at of [188,279,725]) {
-    rect(at-16,base+2,32,4,'#3328317a');
+    drawContactShadow(at,base,30,5,.41);
     rect(at-11,base-8,22,11,'#8d4c46');
     rect(at-10,base-8,4,9,'#d2815f');
     rect(at-13,base-11,26,4,'#bb6851');
@@ -3399,6 +3530,7 @@ function drawQuito() {
     if (point.corner || point.office || point.activity || point.nightRival) drawQuitoExtraPoint(point,active);
     const at = point.y ?? FLOOR;
     if (point.y !== undefined) {
+      drawContactShadow(point.x,at,34,5,.46,surfaceBelow(point.x,at,2));
       rect(point.x-16,at-25,32,25,'#251b32');
       rect(point.x-13,at-22,26,20,'#b36e48');
       rect(point.x-11,at-19,22,4,'#e8ae70');
@@ -3406,7 +3538,7 @@ function drawQuito() {
     }
     if (point.guitar) {
       const x = point.x+30;
-      rect(x-18,FLOOR-2,36,5,'#1d142399');
+      drawContactShadow(x,FLOOR,32,5,.40);
       rect(x-5,FLOOR-14,3,14,'#473449');
       rect(x+7,FLOOR-14,3,14,'#473449');
       drawQuitoGuitar(x-4,FLOOR-20);
@@ -3440,6 +3572,7 @@ function drawQuito() {
       greeting ? (tick%5===2 ? motion.gesture : motion.alert) :
       walking ? Math.floor(clock*9)%4 :
       (tick%27===16 ? motion.gesture : tick%27===17 ? motion.alert : motion.idle);
+  drawContactShadow(x+stepX,FLOOR,38,6,.48);
   ctx.save();
   ctx.translate(x+stepX,FLOOR);
   ctx.scale(walking ? Math.sign(Math.cos(pace*Math.PI/1.3)) : Math.sign(player.x-x)||-1,1);
@@ -3540,6 +3673,12 @@ function draw() {
   drawSprite(state.player,sprites[state.character.art],true);
   drawEffects();
   ctx.restore();
+  if (state.revealRoom && state.clock<roomRevealTime) {
+    ctx.save();
+    ctx.globalAlpha = .90*(1-state.clock/roomRevealTime)**2;
+    rect(0,0,W,H,'#191129');
+    ctx.restore();
+  }
   const {player,stage,clock,noticeTime,notice} = state;
   rect(15,16,113,5,'#342445');
   rect(15,16,113*player.focus/100,5,state.character.color);
@@ -3631,10 +3770,7 @@ function drawSceneWipe(amount) {
 function cinematicActor(art,x,y,face,pose,scale) {
   const sheet = motionSheets[art];
   if (!sheet.complete || !sheet.naturalWidth) return;
-  ctx.fillStyle = '#1c102c78';
-  ctx.beginPath();
-  ctx.ellipse(x,y-1,34*scale/.55,5,0,0,Math.PI*2);
-  ctx.fill();
+  drawContactShadow(x,y,74*scale,6,.45);
   ctx.save();
   ctx.translate(Math.round(x),Math.round(y));
   ctx.scale(face,1);
@@ -3794,6 +3930,7 @@ let last = 0;
 function frame(now) {
   const dt = Math.min(.033,(now-last)/1000 || 0);
   last = now;
+  updateMusicMix(dt);
   if (!state) {
     if (currentScreen==='characters') drawHero(now);
     if (currentScreen==='modes' && !document.hidden) drawModePreview(dt);
