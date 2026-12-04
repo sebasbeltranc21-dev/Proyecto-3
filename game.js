@@ -438,27 +438,34 @@ const quitoRooms = {
     music:'localForecastElevator', pavingLine:.82, paving:metroPaving, doors:[], ride:true },
 };
 const quitoRoomTotal = Object.keys(quitoRooms).length-1;
-const metroEntranceBoard = { lines:['METRO','ESTACIÓN'], wood:'#357e8d', ink:'#ecfafd' };
-const metroTrainBoard = { lines:['METRO','ABORDAJE'], wood:'#327d97', ink:'#ecfafd' };
-const campusExitBoard = { lines:['SALIDA','ACCESO'], wood:'#45767c', ink:'#f3e2bc' };
+const metroTrainBoard = { lines:['METRO','ABORDAJE'], style:'esmalte', ink:'#ecfafd' };
+const metroExitBoard = { lines:['SALIDA'], style:'esmalte', ink:'#ecfafd' };
+const campusExitBoard = { lines:['SALIDA','ACCESO'], style:'esmalte', ink:'#f3e2bc' };
 const quitoBoards = {
-  patio:{ lines:['PALACIO DE','CARONDELET'], wood:'#805445', ink:'#f8dfaa' },
-  cafe:{ lines:['CAFÉ','DE LA RONDA'], wood:'#478580', ink:'#fff1c8' },
-  mercado:{ lines:['MERCADO','SAN FRANCISCO'], wood:'#68804c', ink:'#f1e9ac' },
-  taller:{ lines:['TALLER','DE BOXEO'], wood:'#8f5055', ink:'#ffe4b4' },
-  panaderia:{ lines:['PANADERÍA','SAN BLAS'], wood:'#aa6248', ink:'#fff0bc' },
-  artesania:{ lines:['TIENDA DE','ARTESANÍAS'], wood:'#72609a', ink:'#ffdeee' },
-  observatorio:{ lines:['OBSERVATORIO','DE QUITO'], wood:'#4b5c97', ink:'#f1e3ff' },
-  artistas:{ lines:['PASEO DE','LOS ARTISTAS'], wood:'#926052', ink:'#fff0b4' },
-  'asamblea-plaza':{ lines:['PLAZA JUAN','MONTALVO'], wood:'#45626d', ink:'#e8f5ef' },
-  'asamblea-vestibulo':{ lines:['PALACIO','LEGISLATIVO'], wood:'#596c71', ink:'#f2eed2' },
-  'asamblea-transito':{ lines:['TRÁNSITO','AMAGUAÑA'], wood:'#6e5545', ink:'#fff1cc' },
-  'asamblea-mejia':{ lines:['MEJÍA','LEQUERICA'], wood:'#6e5545', ink:'#fff1cc' },
-  'asamblea-pleno':{ lines:['SALÓN','DEL PLENO'], wood:'#885b42', ink:'#fff1cc' },
-  'asamblea-archivo':{ lines:['ARCHIVO','BIBLIOTECA'], wood:'#63734c', ink:'#fff1cc' },
-  jardin:{ lines:['JARDÍN','BOTÁNICO'], wood:'#568260', ink:'#eeffca' },
-  'acceso-usfq':{ lines:['INGRESO','USFQ'], wood:'#45767c', ink:'#f3e2bc' },
-  campus:{ lines:['USFQ','CUADRÁNGULO'], wood:'#944454', ink:'#ffe7ba' },
+  patio:{ lines:['PALACIO DE','CARONDELET'], style:'bronce', ink:'#f8dfaa' },
+  cafe:{ lines:['CAFÉ','DE LA RONDA'], ink:'#fff1c8' },
+  mercado:{ lines:['MERCADO','SAN FRANCISCO'], ink:'#f1e9ac' },
+  taller:{ lines:['TALLER','DE BOXEO'], ink:'#ffe4b4' },
+  panaderia:{ lines:['PANADERÍA','SAN BLAS'], ink:'#fff0bc' },
+  artesania:{ lines:['TIENDA DE','ARTESANÍAS'], ink:'#ffdeee' },
+  observatorio:{ lines:['OBSERVATORIO','DE QUITO'], style:'bronce', ink:'#f1e3ff' },
+  artistas:{ lines:['PASEO DE','LOS ARTISTAS'], style:'bronce', ink:'#fff0b4' },
+  'asamblea-plaza':{ lines:['PLAZA JUAN','MONTALVO'], style:'bronce', ink:'#e8f5ef' },
+  'asamblea-vestibulo':{ lines:['PALACIO','LEGISLATIVO'], style:'bronce', ink:'#f2eed2' },
+  'asamblea-transito':{ lines:['TRÁNSITO','AMAGUAÑA'], style:'bronce', ink:'#fff1cc' },
+  'asamblea-mejia':{ lines:['MEJÍA','LEQUERICA'], style:'bronce', ink:'#fff1cc' },
+  'asamblea-pleno':{ lines:['SALÓN','DEL PLENO'], style:'bronce', ink:'#fff1cc' },
+  'asamblea-archivo':{ lines:['ARCHIVO','BIBLIOTECA'], style:'bronce', ink:'#fff1cc' },
+  jardin:{ lines:['JARDÍN','BOTÁNICO'], style:'esmalte', ink:'#eeffca' },
+  'acceso-usfq':{ lines:['INGRESO','USFQ'], style:'esmalte', ink:'#f3e2bc' },
+  campus:{ lines:['USFQ','CUADRÁNGULO'], style:'esmalte', ink:'#ffe7ba' },
+};
+const espejoBoard = { lines:['CALLE','ESPEJO'], style:'espejo', ink:'#fff1bf' };
+const quitoBoardLayouts = {
+  madera:{height:76, textX:-.10, textY:.49, textWidth:.60},
+  bronce:{height:76, textX:0, textY:.47, textWidth:.70},
+  esmalte:{height:76, textX:-.08, textY:.53, textWidth:.63},
+  espejo:{height:103, textX:0, textY:.30, textWidth:.64},
 };
 const guitarQuest = {
   new:{ contact:'sol', label:'PEDIR EL ENCARGO', action:'ACEPTAR ENCARGO', next:'market',
@@ -551,6 +558,12 @@ const quitoLighting = Object.fromEntries(Object.entries(quitoLightFiles).map(([r
   Object.fromEntries(Object.entries(phases).map(([phase,file])=>[phase,loadImage(file)]))]));
 const campusStatueArt = loadImage('quito-usfq-estatua.webp');
 const quitoOfficeArt = Object.fromEntries(Object.entries(quitoOfficeFiles).map(([key,prop])=>[key,loadImage(prop.file)]));
+const quitoSignArt = Object.fromEntries([...Object.keys(quitoBoardLayouts),'piso','estacion']
+  .map(style=>[style,loadImage(`quito-senal-${style}.webp`)]));
+const quitoMetroArt = {
+  centro:loadImage('quito-entrada-metro-centro.webp'),
+  moderna:loadImage('quito-entrada-metro-moderna.webp'),
+};
 let characterIndex = 0;
 let stageIndex = 0;
 let state = null;
@@ -839,9 +852,11 @@ function visitQuito(room, x, score=state?.score ?? 0) {
     const officeExit = room==='office';
     const heading = stage.station || campusExit || officeExit || (room==='asamblea-vestibulo' && to==='asamblea-plaza') ? 'Salir' : 'Entrar';
     const isStation = Boolean(quitoRooms[to].station);
-    return { x:at, door:true, metro:isStation, wayfinding:to==='cuenca', reach:width/2,
-      board:isStation ? metroEntranceBoard : campusExit ? campusExitBoard : officeExit ? null : quitoBoards[to],
-      boardOffset:campusExit ? -50 : 66, label:`${heading} · ${quitoRooms[to].name}`,
+    const streetSign = room==='plaza' && to==='espejo' ? 'espejo' : to==='cuenca' ? 'cuenca' : null;
+    const board = streetSign==='espejo' ? espejoBoard : stage.station ? metroExitBoard :
+      campusExit ? campusExitBoard : officeExit ? null : quitoBoards[to];
+    return { x:at, door:true, metro:isStation, streetSign, reach:width/2, board,
+      boardOffset:streetSign==='espejo' ? 41 : campusExit ? -50 : 66, label:`${heading} · ${quitoRooms[to].name}`,
       use:() => visitQuito(to,spawn) };
   });
   if (stage.boarding) points.push({ x:stage.boarding, door:true, reach:87, board:metroTrainBoard,
@@ -3151,59 +3166,54 @@ function drawTrail(effect,elapsed) {
   }
 }
 
-function drawQuitoBoard(x,{lines,wood,ink},active) {
-  const top = FLOOR-61;
-  const fontSize = 13;
-  ctx.font = `700 ${fontSize}px "Pixel UI", Consolas, monospace`;
-  const half = Math.max(43,Math.ceil(Math.max(...lines.map(line=>ctx.measureText(line).width))/2)+11);
-  const left = x-half;
-  const right = x+half;
-  const trim = active ? '#ebb364' : wood;
-  rect(left-2,FLOOR-2,2*half+18,4,'#1a142389');
-  rect(left+3,FLOOR+2,2*half+10,2,'#1a14234e');
-  // The back leg follows the same ground plane as the two front feet.
-  for (let step=0;step<5;step++) {
-    rect(right-3+2*step,top+16+9*step,8,10,'#2d222d');
-    rect(right-1+2*step,top+16+9*step,3,9,wood);
-  }
-  for (const foot of [left+4,right-11]) {
-    rect(foot,top+45,8,16,'#211925');
-    rect(foot+2,top+46,4,12,wood);
-  }
-  rect(left,top+3,2*half,47,'#251b28');
-  rect(left+3,top,2*half-6,50,'#251b28');
-  rect(left+3,top+3,2*half-6,44,trim);
-  rect(left+7,top+7,2*half-14,35,'#24252d');
-  rect(left+7,top+7,2*half-14,2,'#120f1c');
-  rect(left+7,top+41,2*half-14,1,'#716365');
-  rect(left+5,top+4,2*half-10,1,ink);
-  for (const nail of [left+5,right-7]) rect(nail,top+44,2,2,ink);
-  lines.forEach((line,index)=>label(line,x,top+18+index*14,ink,fontSize));
+function drawQuitoSignArt(art,x,y,width,height) {
+  if (!art.complete || !art.naturalWidth) return;
+  ctx.drawImage(art,Math.round(x-width/2),Math.round(y-height/2),width,height);
+}
+
+function drawQuitoSignLabel(lines,x,y,color,maxSize,maxWidth) {
+  ctx.font = `700 ${maxSize}px "Pixel UI", Consolas, monospace`;
+  const longest = Math.max(...lines.map(line=>ctx.measureText(line).width));
+  const size = Math.min(maxSize,Math.floor(maxSize*maxWidth/longest));
+  lines.forEach((line,index)=>label(line,x,y+(index-(lines.length-1)/2)*(size+2),color,size));
+}
+
+function drawQuitoSignShadow(x,width) {
+  rect(x-width/2,FLOOR-2,width,4,'#1c15245e');
+  rect(x-width*.42,FLOOR+2,width*.84,2,'#1c152434');
+}
+
+function drawQuitoBoard(x,{lines,style='madera',ink},active) {
+  const art = quitoSignArt[style];
+  const { height,textX,textY,textWidth } = quitoBoardLayouts[style];
+  const width = art.naturalWidth ? Math.round(height*art.naturalWidth/art.naturalHeight) : height;
+  drawQuitoSignShadow(x,width);
+  drawQuitoSignArt(art,x,FLOOR-height/2,width,height);
+  drawQuitoSignLabel(lines,x+width*textX,FLOOR-height*(1-textY),active?'#fff3ad':ink,12,width*textWidth);
+}
+
+function drawQuitoArrow(x,y,direction,color) {
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  if (direction===0) ctx.rotate(-Math.PI/2);
+  else ctx.scale(direction,1);
+  rect(-10,-2,14,4,color);
+  for (let row=0;row<7;row++) rect(0,row*2-7,11-Math.abs(row-3)*3,2,color);
+  ctx.restore();
 }
 
 function drawQuitoExitArrow(x,direction,highlighted,caption) {
-  const y = FLOOR+29;
-  const title = direction===0 ? 'CALLE CUENCA' : caption;
-  const half = direction===0 ? 64 : (title ? 70 : 37);
-  const arrow = direction===0 ? x-43 : (title ? x+direction*51 : x);
-  const color = highlighted ? '#fff2ad' : '#ffd378';
-  rect(x-half,y-13,2*half,30,'#21192b');
-  rect(x-half+3,y-16,2*half-6,30,'#21192b');
-  rect(x-half+3,y-13,2*half-6,26,'#574257');
-  rect(x-half+5,y-11,2*half-10,22,'#31253b');
-  rect(x-half+8,y+12,2*half-16,1,'#a87b65');
-  for (let row=-3;row<=3;row++) {
-    const head = 3-Math.abs(row);
-    if (direction===0) {
-      const width = row<=0 ? 4+(row+3)*6 : 6;
-      rect(arrow-width/2,y+row*3,width,3,color);
-    } else {
-      const tail = arrow-12*direction;
-      rect(arrow+head*4*direction-4,y+row*3,8,3,color);
-      if (Math.abs(row)<=1) rect(Math.min(tail,arrow)-2,y+row*3,17,3,color);
-    }
+  const y = FLOOR+26;
+  const wide = caption && caption!=='E';
+  const width = wide ? 132 : 67;
+  const color = highlighted ? '#fff4be' : '#ffdc94';
+  const signSide = direction===1 ? 1 : -1;
+  drawQuitoSignArt(quitoSignArt.piso,x,y,width,wide?31:24);
+  if (direction!==null) drawQuitoArrow(x+(caption ? signSide*(wide?44:13) : 0),y,direction,color);
+  if (caption) {
+    const textX = direction===null ? x : x-signSide*(wide?12:10);
+    drawQuitoSignLabel([caption],textX,y,color,12,wide?81:22);
   }
-  if (title) label(title,x+(direction===0 ? 12 : -direction*17),y+1,color,12);
 }
 
 function drawQuitoCampusDetails() {
@@ -3227,30 +3237,23 @@ function drawQuitoCampusDetails() {
   }
 }
 
-function drawMetroEntrance(x) {
-  const y = FLOOR-72;
-  rect(x-44,FLOOR-3,104,6,'#211a2b98');
-  rect(x-35,y+28,70,44,'#233242');
-  rect(x-27,y+23,54,49,'#18232e');
-  rect(x-22,y+28,44,36,'#30475d');
-  for(let i=0;i<4;i++) {
-    rect(x-21-i*3,y+37+i*8,42+i*6,4,'#697886');
-    rect(x-21-i*3,y+41+i*8,42+i*6,3,'#262c3e');
-  }
-  rect(x-38,y+18,6,50,'#6594a2');
-  rect(x+32,y+18,6,50,'#6594a2');
-  rect(x-28,y,56,22,'#17283b');
-  rect(x-25,y+2,50,17,'#3e7786');
-  label('METRO',x,y+11,'#d6f5fa',12);
+function drawMetroEntrance(x,heritage,active) {
+  const art = heritage ? quitoMetroArt.centro : quitoMetroArt.moderna;
+  const height = heritage ? 104 : 88;
+  const width = art.naturalWidth ? Math.round(height*art.naturalWidth/art.naturalHeight) : height;
+  drawQuitoSignShadow(x,width);
+  drawQuitoSignArt(art,x,FLOOR-height/2,width,height);
+  label('METRO',x,FLOOR-height*(heritage?.76:.89),active?'#fff3ad':'#e4efff',13);
 }
 
 function drawQuitoMetro() {
   const { quito,stage,clock } = state;
   if (stage.station) {
     const stop = metroStops[stage.station];
-    rect(289,102,382,29,'#1a263c');
-    rect(291,104,378,2,stop.color);
-    label(stop.fictional?`${stop.name.toUpperCase()} · RUTA FICTICIA`:stop.name.toUpperCase(),480,117,'#eff5fd',16);
+    const name = stop.fictional ? `${stop.name.toUpperCase()} · RUTA FICTICIA` : stop.name.toUpperCase();
+    const width = stop.fictional ? 264 : 178;
+    drawQuitoSignArt(quitoSignArt.estacion,W/2,117,width,40);
+    drawQuitoSignLabel([name],W/2,117,stop.color,16,width-30);
   }
   if (!quito.trip) return;
   const stop = metroStops[quito.trip.to];
@@ -3269,8 +3272,7 @@ function drawQuitoMetro() {
     }
     ctx.restore();
   }
-  rect(302,54,356,44,'#172238eb');
-  rect(305,56,350,2,stop.color);
+  drawQuitoSignArt(quitoSignArt.estacion,W/2,76,356,44);
   label(`PRÓXIMA PARADA · ${stop.name.toUpperCase()}`,480,71,'#ecf6ff',14);
   rect(326,86,308,4,'#35465d');
   rect(326,86,Math.round(308*progress),4,stop.color);
@@ -3331,7 +3333,7 @@ function drawQuito() {
     const exit = stage.exits?.[side];
     if (!exit) continue;
     const caption = stage.exitSigns?.[side];
-    const x = direction<0 ? (caption ? 80 : 55) : stage.end-(caption ? 29 : 11);
+    const x = direction<0 ? (caption ? 78 : 54) : stage.end-(caption ? 12 : 0);
     if (!visible(x)) continue;
     drawQuitoExitArrow(x,direction,Math.abs(player.x-x)<145,caption);
   }
@@ -3354,18 +3356,15 @@ function drawQuito() {
       drawQuitoGuitar(x-4,FLOOR-20);
       drawGuitarMarker(x,FLOOR-54);
     }
-    if (point.metro && (quito.room==='sanfrancisco' || quito.room==='usfq')) drawMetroEntrance(point.x);
-    else if (point.wayfinding) drawQuitoExitArrow(point.x,0,active);
-    else if (point.board) {
+    if (point.metro) drawMetroEntrance(point.x,quito.room==='sanfrancisco',active);
+    if (point.streetSign==='cuenca') drawQuitoExitArrow(point.x,0,active,'CALLE CUENCA');
+    if (point.board) {
       const x = Math.min(point.x+(point.boardOffset ?? 66),stage.end+21);
       drawQuitoBoard(x,point.board,active);
     }
-    else if (point.door) {
-      const x = point.x;
-      const color = active?'#ffe0a2':'#e5ceaa83';
-      rect(x-13,FLOOR+8,26,2,color);
-      rect(x-9,FLOOR+5,18,2,color);
-    }
+    if (point.streetSign==='espejo') drawQuitoExitArrow(point.x,0,active,'E');
+    else if (point.door && !point.metro && !point.streetSign && !point.board)
+      drawQuitoExitArrow(point.x,null,active,'E');
   }
   if (!stage.local) return;
   const [id,x] = stage.local;
