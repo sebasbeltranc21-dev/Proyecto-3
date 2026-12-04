@@ -899,6 +899,74 @@ const tapped = new Set();
 const keys = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyI: 'rise', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'special', KeyE:'interact' };
 const shownDialog = () => document.querySelector('dialog[open]');
 let rivalVisionEnabled = false;
+const fullscreenRoot = document.documentElement;
+let viewportExpanded = false;
+let fullscreenPending = false;
+let fullscreenMessageTimer;
+
+function fullscreenMode() {
+  const element = document.fullscreenElement ?? document.webkitFullscreenElement;
+  return element===fullscreenRoot ? 'native' : viewportExpanded ? 'viewport' : '';
+}
+
+function refreshFullscreenControls() {
+  const mode = fullscreenMode();
+  if (mode) fullscreenRoot.dataset.gameFullscreen = mode;
+  else delete fullscreenRoot.dataset.gameFullscreen;
+  for (const id of ['title-fullscreen','pause-fullscreen']) {
+    const button = $(id);
+    button.querySelector('.display-label').textContent =
+      mode==='native' ? 'SALIR DE PANTALLA' : mode==='viewport' ? 'REDUCIR VISTA' : 'PANTALLA COMPLETA';
+    button.title = mode==='native' ? 'Salir de pantalla completa (F o Esc)' :
+      mode==='viewport' ? 'Reducir vista (F o Esc)' : 'Pantalla completa (F)';
+  }
+  $('pause-key').textContent = mode ? 'P' : 'ESC';
+  $('pause').setAttribute('aria-keyshortcuts',mode?'P':'Escape P');
+  $('controls-pause-escape').hidden = Boolean(mode);
+  clearInput();
+  if (state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
+    canvas.focus({preventScroll:true});
+  }
+}
+
+function fullscreenMessage(message) {
+  const status = $('fullscreen-status');
+  clearTimeout(fullscreenMessageTimer);
+  status.hidden = !message;
+  status.textContent = message;
+  if (message) fullscreenMessageTimer = setTimeout(()=>{status.hidden = true;},3600);
+}
+
+async function toggleGameFullscreen() {
+  if (fullscreenPending) return;
+  fullscreenPending = true;
+  try {
+    const mode = fullscreenMode();
+    if (mode==='native') {
+      const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+      await exit.call(document);
+    } else if (mode==='viewport') {
+      viewportExpanded = false;
+      fullscreenMessage('');
+    } else {
+      const request = fullscreenRoot.requestFullscreen ?? fullscreenRoot.webkitRequestFullscreen;
+      const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled;
+      if (request && enabled!==false) {
+        try {
+          await request.call(fullscreenRoot);
+          return;
+        } catch {}
+      }
+      viewportExpanded = true;
+      fullscreenMessage('Vista ampliada. El navegador mantiene sus barras.');
+    }
+  } catch {
+    fullscreenMessage('El navegador no pudo salir de pantalla completa. Prueba con Esc.');
+  } finally {
+    fullscreenPending = false;
+    refreshFullscreenControls();
+  }
+}
 
 function clearInput() {
   pressed.clear();
@@ -1401,6 +1469,7 @@ function overlay(status) {
   $('end-text').hidden = !data[2];
   $('pause-controls').hidden = status!=='paused';
   $('pause-sound').hidden = status!=='paused';
+  $('pause-fullscreen').hidden = status!=='paused';
   $('end-menu').hidden = status==='alert';
   $('alert-keys').hidden = status!=='alert';
   $('end-screen').dataset.state = status;
@@ -3971,7 +4040,7 @@ function moveMenuFocus(event,buttonIds,horizontal=false) {
 
 function menuKey(event) {
   if (currentScreen==='title') {
-    moveMenuFocus(event,['title-play','title-duel','help','sound','credits']);
+    moveMenuFocus(event,['title-play','title-duel','help','sound','title-fullscreen','credits']);
     return;
   }
   if (currentScreen==='modes') {
@@ -4007,6 +4076,12 @@ document.addEventListener('click', unlockSound, true);
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) unlockSound(event);
   if (shownDialog()) return;
+  const displayKey = event.code==='KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey;
+  if (displayKey || (event.code==='Escape' && fullscreenMode())) {
+    event.preventDefault();
+    if (!event.repeat) toggleGameFullscreen();
+    return;
+  }
   if (!state) { menuKey(event); return; }
   if (state.status==='knockout') return;
   if (state.status==='quito-talk') {
@@ -4036,7 +4111,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (['Escape','KeyP'].includes(event.code) && ['playing','paused','story-scene'].includes(state.status) && !event.repeat) { event.preventDefault(); pause(); return; }
-  if (state.status!=='playing') { moveMenuFocus(event,['end-primary','pause-controls','pause-sound','end-menu']); return; }
+  if (state.status!=='playing') { moveMenuFocus(event,['end-primary','pause-controls','pause-sound','pause-fullscreen','end-menu']); return; }
   if (state.quito && event.code==='KeyM' && !event.repeat) { event.preventDefault(); openQuitoMap(); return; }
   if (state.quito && event.code==='KeyT' && !event.repeat) { event.preventDefault(); waitInQuito(); return; }
   if (state.quito?.agility && event.code==='KeyQ' && !event.repeat) { event.preventDefault(); endQuitoAgility(false); return; }
@@ -4097,6 +4172,10 @@ $('title-duel').addEventListener('click',()=>openRoster('duel-player'));
 $('play').addEventListener('click',confirmRoster);
 $('advance-level').addEventListener('click',advanceCampaign);
 $('pause').addEventListener('click',pause);
+$('title-fullscreen').addEventListener('click',toggleGameFullscreen);
+$('pause-fullscreen').addEventListener('click',toggleGameFullscreen);
+document.addEventListener('fullscreenchange',refreshFullscreenControls);
+document.addEventListener('webkitfullscreenchange',refreshFullscreenControls);
 $('rival-view').addEventListener('click',event => {
   if (state?.status!=='playing') return;
   rivalVisionEnabled = !rivalVisionEnabled;
