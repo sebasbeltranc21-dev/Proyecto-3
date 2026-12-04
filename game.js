@@ -923,7 +923,6 @@ function refreshFullscreenControls() {
   $('pause-key').textContent = mode ? 'P' : 'ESC';
   $('pause').setAttribute('aria-keyshortcuts',mode?'P':'Escape P');
   $('controls-pause-escape').hidden = Boolean(mode);
-  clearInput();
   if (state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
     canvas.focus({preventScroll:true});
   }
@@ -940,6 +939,7 @@ function fullscreenMessage(message) {
 async function toggleGameFullscreen() {
   if (fullscreenPending) return;
   fullscreenPending = true;
+  clearInput();
   try {
     const mode = fullscreenMode();
     if (mode==='native') {
