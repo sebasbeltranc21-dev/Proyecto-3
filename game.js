@@ -791,6 +791,12 @@ const canvas = $('game');
 const ctx = canvas.getContext('2d');
 const heroCanvas = $('hero-motion');
 const heroCtx = heroCanvas.getContext('2d');
+const modePreview = $('mode-preview');
+const modeCtx = modePreview.getContext('2d');
+const modePreviewPortrait = window.matchMedia('(max-width: 640px) and (orientation: portrait)');
+let modePreviewPaused = motionReduced;
+let modePreviewTime = 0;
+let modePreviewTick = -1;
 const pressed = new Set();
 const tapped = new Set();
 const keys = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyI: 'rise', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'special', KeyE:'interact' };
@@ -1105,24 +1111,6 @@ function closeQuitoTalk(accept) {
   hideStoryScene();
   resume();
   updateQuitoTarget();
-}
-
-function openQuitoMap() {
-  if (!state?.quito || state.quito.challenge || state.quito.trip || state.quito.agility || state.status!=='playing') return;
-  clearInput();
-  $('quito-map-location').textContent = `Estás en ${state.stage.name} · ${quitoProgress.visited.length}/${quitoRoomTotal} lugares visitados`;
-  const guitar = quitoProgress.guitar;
-  $('guitar-quest-status').textContent = { new:'Por iniciar',market:'Pista 1 de 2',craft:'Pista 2 de 2',pickup:'Guitarra localizada',return:'Guitarra recuperada',complete:'Completada' }[guitar];
-  $('guitar-quest-objective').textContent = guitarQuest[guitar].objective;
-  $('guitar-stamp').dataset.earned = String(guitar==='complete');
-  $('guitar-stamp-status').textContent = guitar==='complete' ? 'Sello obtenido' : 'Sello por conseguir';
-  showQuitoSeals();
-  for (const id of quitoChallenges) {
-    const pending = id==='mateo' && quitoProgress.errand!=='delivered';
-    $(`quito-map-${id}`).textContent = quitoProgress.wins.includes(id) ? 'Superado' :
-      pending ? {new:'Habla con Mateo',asked:'Busca su cajón en San Francisco',found:'Entrega el cajón'}[quitoProgress.errand] : 'Disponible';
-  }
-  $('quito-map-dialog').showModal();
 }
 
 function finishQuitoChallenge() {
@@ -3703,12 +3691,95 @@ function drawHero(now) {
   $('hero-figure').classList.add('is-animated');
 }
 
+function setModePreviewPaused(paused) {
+  modePreviewPaused = paused;
+  $('mode-preview-toggle').textContent = paused ? 'REANUDAR ESCENA' : 'PAUSAR ESCENA';
+}
+
+function drawModeFighter(index,x,floor,face,pose,attack,lift,scale) {
+  const sheet = attack ? combatSheets[index] : motionSheets[characters[index].art];
+  modeCtx.fillStyle = '#1b112887';
+  modeCtx.fillRect(Math.round(x-23),floor-2,46,5);
+  modeCtx.fillRect(Math.round(x-15),floor+3,30,2);
+  modeCtx.save();
+  modeCtx.translate(Math.round(x),floor-Math.round(lift));
+  modeCtx.scale(face,1);
+  paintFrame(modeCtx,sheet,pose,-Math.round(128*scale),-Math.round(225*scale),
+    Math.round(256*scale),Math.round(240*scale));
+  modeCtx.restore();
+}
+
+function drawModePair(pair,clock,compact) {
+  const center = compact ? 159+(pair%2)*320 : 129+pair*234;
+  const floor = compact ? (pair<2?333:485) : 369+pair%2*16;
+  const scale = compact && pair>=2 ? .60 : .53;
+  const tempo = clock/(.85+pair*.045)+pair*.37;
+  const turn = Math.floor(tempo);
+  const phase = tempo%1;
+  const attacker = turn%2;
+  const move = ['jab','cross','air','finish','rise','air'][(turn+pair)%6];
+  const contact = phase>=.49 && phase<.72;
+  const approach = Math.sin(phase*Math.PI)*24;
+  for (const side of [0,1]) {
+    const face = side ? -1 : 1;
+    const acts = side===attacker;
+    const hit = contact && phase>=.56 && !acts;
+    const air = clamp((phase-.22)/.56,0,1);
+    const airborne = acts && move==='air' ? Math.sin(air*Math.PI)*64 : 0;
+    const lift = hit ? Math.sin((phase-.56)*17)*10 : airborne;
+    const gap = 70-approach-(acts && contact?16:0)+(hit?12:0);
+    const stride = Math.floor(phase*17)%4;
+    const pose = acts && contact ? combatMoves[move].pose : hit ? motion.react :
+      airborne>9 ? (air<.5?motion.ascent:motion.fall) :
+      phase<.30 || phase>=.78 ? stride : motion.brace;
+    drawModeFighter(pair*2+side,center-face*gap,floor,face,pose,acts&&contact,lift,scale);
+  }
+  if (phase>=.56 && phase<.72) {
+    const radius = (phase-.56)*120+5;
+    const y = floor-(move==='air'?71:51);
+    const fighter = characters[pair*2+attacker];
+    for (let spark=0;spark<7;spark++) {
+      const angle = spark*Math.PI*2/7;
+      modeCtx.fillStyle = spark%2 ? fighter.color : '#fff0b2';
+      modeCtx.fillRect(Math.round(center+Math.cos(angle)*radius),Math.round(y+Math.sin(angle)*radius),spark%2?6:4,3);
+    }
+    if (phase<.61) {
+      modeCtx.fillStyle = '#fff4d3';
+      modeCtx.fillRect(center-9,y-2,18,4);
+      modeCtx.fillRect(center-2,y-8,4,16);
+    }
+  }
+}
+
+function drawModePreview(dt) {
+  const compact = modePreviewPortrait.matches;
+  const width = compact ? 640 : W;
+  if (modePreview.width!==width) {
+    modePreview.width = width;
+    modePreviewTick = -1;
+  }
+  const plaza = roomBackdrops.get(quitoRooms.plaza);
+  if (modePreviewTick<0 && ![plaza,...combatSheets,...characters.map(character=>motionSheets[character.art])]
+    .every(image=>image.complete && image.naturalWidth)) return;
+  if (!modePreviewPaused) modePreviewTime += dt;
+  const tick = Math.floor(modePreviewTime*35);
+  if (tick===modePreviewTick) return;
+  modePreviewTick = tick;
+  modeCtx.imageSmoothingEnabled = false;
+  const cut = Math.round(plaza.naturalHeight*.795);
+  const seam = compact ? 275 : 351;
+  modeCtx.drawImage(plaza,0,0,plaza.naturalWidth,cut,0,0,width,seam);
+  modeCtx.drawImage(plaza,0,cut,plaza.naturalWidth,plaza.naturalHeight-cut,0,seam,width,modePreview.height-seam);
+  for (let pair=0;pair<characters.length/2;pair++) drawModePair(pair,tick/35,compact);
+}
+
 let last = 0;
 function frame(now) {
   const dt = Math.min(.033,(now-last)/1000 || 0);
   last = now;
   if (!state) {
     if (currentScreen==='characters') drawHero(now);
+    if (currentScreen==='modes' && !document.hidden) drawModePreview(dt);
   } else if (state.status==='playing' || (state.status==='knockout' && !document.hidden)) {
     if (state.status==='playing') updateQuitoRhythm(dt);
     update(dt);
@@ -3732,8 +3803,9 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-function moveMenuFocus(event,buttonIds) {
-  const direction = event.code==='ArrowDown' ? 1 : event.code==='ArrowUp' ? -1 : 0;
+function moveMenuFocus(event,buttonIds,horizontal=false) {
+  const direction = event.code==='ArrowDown' || (horizontal && event.code==='ArrowRight') ? 1 :
+    event.code==='ArrowUp' || (horizontal && event.code==='ArrowLeft') ? -1 : 0;
   if (!direction) return;
   const buttons = buttonIds.map($).filter(button => !button.hidden);
   const active = buttons.indexOf(document.activeElement);
@@ -3750,7 +3822,7 @@ function menuKey(event) {
   }
   if (currentScreen==='modes') {
     if (event.code==='Escape' && !event.repeat) { event.preventDefault(); menu(); return; }
-    moveMenuFocus(event,['mode-free','mode-story','mode-quito','mode-back']);
+    moveMenuFocus(event,['mode-free','mode-story','mode-quito','mode-back','mode-preview-toggle'],true);
     return;
   }
   if (event.code==='Escape' && !event.repeat) { event.preventDefault(); backFromRoster(); return; }
@@ -3849,11 +3921,14 @@ $('mode-free').addEventListener('click',()=>openRoster('campaign'));
 $('mode-story').addEventListener('click',()=>openRoster('story'));
 $('mode-quito').addEventListener('click',()=>openRoster('quito'));
 $('mode-back').addEventListener('click',menu);
+$('mode-preview-toggle').addEventListener('click',()=>setModePreviewPaused(!modePreviewPaused));
+setModePreviewPaused(modePreviewPaused);
 $('story-next').addEventListener('click',()=>state?.status==='quito-talk'?closeQuitoTalk(true):advanceStoryScene());
 $('story-skip').addEventListener('click',()=>state?.status==='quito-talk'?closeQuitoTalk(false):advanceStoryScene(true));
 $('story-quest').addEventListener('click',beginGuitarTalk);
 $('quito-map').addEventListener('click',openQuitoMap);
 bindQuitoExpansion();
+bindQuitoAtlas();
 for (const id of Object.keys(metroStops)) $(`metro-to-${id}`).addEventListener('click',()=>boardQuitoMetro(id));
 $('quito-metro-dialog').addEventListener('keydown',event => moveMenuFocus(event,Object.keys(metroStops).map(id=>`metro-to-${id}`)));
 for (const dialogId of ['quito-map-dialog','quito-metro-dialog']) {

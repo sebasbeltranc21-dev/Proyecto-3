@@ -12,6 +12,7 @@
   <link rel="canonical" href="https://ecuador-a-puno-limpio.vercel.app/">
   <link rel="stylesheet" href="style.css">
   <script defer src="quito-expansion.js"></script>
+  <script defer src="quito-map.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -36,14 +37,16 @@
 
     <section id="mode-screen" class="game-screen mode-screen" hidden aria-labelledby="mode-title">
       <span class="frame-corners" aria-hidden="true"></span>
-      <div class="mode-panel pixel-panel">
-        <h2 class="screen-heading" id="mode-title">ELIGE MODO</h2>
-        <div class="menu-actions" aria-label="Modos de juego">
-          <button id="mode-free" class="menu-button mode-choice"><strong>MODO LIBRE</strong><span>10 escenarios por Ecuador</span></button>
-          <button id="mode-story" class="menu-button mode-choice"><strong>MODO HISTORIA</strong><span>De la Asamblea a Carondelet</span></button>
-          <button id="mode-quito" class="menu-button mode-choice"><strong>QUITO A PIE</strong><span>Recorre un poco de Quito</span></button>
-        </div>
+      <canvas id="mode-preview" width="960" height="560" aria-hidden="true"></canvas>
+      <header class="mode-head">
         <button id="mode-back" class="pixel-button secondary">VOLVER</button>
+        <h2 class="screen-heading" id="mode-title">ELIGE MODO</h2>
+        <button id="mode-preview-toggle" class="pixel-button secondary">PAUSAR ESCENA</button>
+      </header>
+      <div class="mode-options menu-actions" aria-label="Modos de juego">
+        <button id="mode-free" class="menu-button mode-choice"><strong>MODO LIBRE</strong><span>10 escenarios por Ecuador</span></button>
+        <button id="mode-story" class="menu-button mode-choice"><strong>MODO HISTORIA</strong><span>De la Asamblea a Carondelet</span></button>
+        <button id="mode-quito" class="menu-button mode-choice"><strong>QUITO A PIE</strong><span>Recorre un poco de Quito</span></button>
       </div>
     </section>
 
@@ -125,66 +128,41 @@
     </section>
   </main>
 
-  <dialog id="quito-map-dialog" class="pixel-panel" aria-labelledby="quito-map-title">
-    <div class="dialog-head"><h2 id="quito-map-title" class="screen-heading">QUITO A PIE</h2><button class="pixel-button secondary close" aria-label="Cerrar mapa" data-close>VOLVER</button></div>
-    <p id="quito-map-location"></p>
-    <p id="quito-clock-copy"></p>
-    <section class="quito-quest-card" aria-labelledby="guitar-quest-title">
-      <div class="quito-quest-heading">
-        <h3 id="guitar-quest-title">La guitarra de La Ronda</h3>
-        <span id="guitar-quest-status"></span>
+  <dialog id="quito-map-dialog" class="pixel-panel quito-atlas" aria-labelledby="quito-map-title">
+    <header class="dialog-head quito-atlas-head">
+      <div>
+        <h2 id="quito-map-title" class="screen-heading">MAPA DE QUITO</h2>
+        <p id="quito-map-location"></p>
       </div>
-      <p id="guitar-quest-objective"></p>
-      <div class="quito-passport" id="guitar-stamp">
-        <span class="quito-stamp-icon" aria-hidden="true"></span>
-        <div>
-          <span>Pasaporte quiteño</span>
-          <strong>Serenata de La Ronda</strong>
-          <small id="guitar-stamp-status"></small>
-        </div>
+      <button class="pixel-button secondary close" aria-label="Cerrar mapa" data-close autofocus>VOLVER</button>
+    </header>
+    <div class="quito-atlas-nav">
+      <div class="quito-atlas-tabs" aria-label="Vistas del mapa">
+        <button type="button" data-atlas-tab="lugares" aria-pressed="true" aria-controls="atlas-lugares">LUGARES</button>
+        <button type="button" data-atlas-tab="actividades" aria-pressed="false" aria-controls="atlas-actividades">ACTIVIDADES</button>
+        <button type="button" data-atlas-tab="pasaporte" aria-pressed="false" aria-controls="atlas-pasaporte">PASAPORTE</button>
       </div>
+      <span id="quito-clock-copy"></span>
+    </div>
+    <section id="atlas-lugares" class="quito-atlas-layout" aria-label="Lugares">
+      <div class="quito-atlas-browse">
+        <div id="quito-atlas-zones" class="quito-atlas-filters" aria-label="Zonas"></div>
+        <div id="quito-atlas-places" class="quito-atlas-grid"></div>
+      </div>
+      <article id="quito-atlas-detail" class="quito-atlas-detail" aria-labelledby="quito-atlas-place-name" tabindex="-1"></article>
     </section>
-    <details class="quito-map-section">
-      <summary><strong>Pasaporte quiteño</strong> · <span id="quito-seal-count"></span></summary>
-      <p id="quito-unlock-copy"></p>
+    <section id="atlas-actividades" class="quito-atlas-scroll" aria-label="Actividades" hidden>
+      <div id="quito-atlas-activities" class="quito-atlas-filters" aria-label="Tipos de actividad"></div>
+      <div id="quito-atlas-missions" class="quito-atlas-grid quito-atlas-missions"></div>
+    </section>
+    <section id="atlas-pasaporte" class="quito-atlas-scroll" aria-label="Pasaporte" hidden>
+      <div class="quito-atlas-pass">
+        <div><h3>Pasaporte quiteño</h3><p id="quito-unlock-copy"></p></div>
+        <strong id="quito-seal-count"></strong>
+        <progress id="quito-seal-progress" aria-label="Sellos del pasaporte"></progress>
+      </div>
       <ul id="quito-seals" class="quito-seal-list"></ul>
-    </details>
-    <details class="quito-map-section">
-      <summary><strong>Actividades y rincones</strong></summary>
-      <p>De noche · Ritmo en La Ronda y cartas del cielo en el Observatorio.</p>
-      <p>De día · Banderines en el Cuadrángulo de la USFQ.</p>
-      <p id="quito-corner-clues"></p>
-    </details>
-    <details class="quito-map-section">
-      <summary><strong>Rivales nocturnos</strong></summary>
-      <ul id="quito-night-rivals" class="quito-routes"></ul>
-    </details>
-    <ul class="quito-routes">
-      <li>Plaza Grande ↔ García Moreno ↔ San Francisco ↔ Santo Domingo ↔ La Ronda ↔ Plaza Grande</li>
-      <li>Plaza Grande → Patio de Carondelet → Oficina, Gabinete y Salón Amarillo</li>
-      <li>Plaza Grande → Calle Espejo ↔ Plaza del Teatro ↔ San Blas ↔ Basílica ↔ Parque La Alameda</li>
-      <li>Calle Espejo → Artesanías · San Blas → Panadería</li>
-      <li>Plaza de San Francisco → Calle Cuenca → Casa del Alabado o Mercado. Sigue a la derecha hacia Santa Clara y el Bulevar 24 de Mayo.</li>
-      <li>Santo Domingo → Taller de Boxeo</li>
-      <li>La Ronda → Pasaje → Café. Sigue por el borde derecho del pasaje hacia el Bulevar 24 de Mayo.</li>
-      <li><strong>Metro San Francisco.</strong> Entra por la plaza o por la galería del Bulevar 24 de Mayo. Pulsa E junto al tren para elegir destino.</li>
-      <li><strong>La Magdalena.</strong> Toma el Metro hacia el sur y sigue por la avenida Rodrigo de Chávez hasta el parque.</li>
-      <li>La Alameda → Observatorio · El Ejido → Paseo de los artistas</li>
-      <li><strong>Asamblea Nacional.</strong> Desde El Ejido, sigue a la derecha por El Arbolito hasta la Plaza Juan Montalvo.</li>
-      <li>Palacio Legislativo → Vestíbulo → Tránsito Amaguaña → Mejía Lequerica → Pleno. Entra al Archivo-Biblioteca desde el vestíbulo.</li>
-      <li>La Carolina → Jardín Botánico · USFQ → Diego de Robles → Acceso peatonal → Cuadrángulo <small>(ruta ficticia de metro)</small></li>
-    </ul>
-    <dl class="controls-list">
-      <div><dt>Sol · Café</dt><dd id="quito-map-sol"></dd></div>
-      <div><dt>Mateo · Mercado</dt><dd id="quito-map-mateo"></dd></div>
-      <div><dt>Darío · Taller</dt><dd id="quito-map-dario"></dd></div>
-      <div><dt>Elisa · Panadería</dt><dd id="quito-map-elisa"></dd></div>
-      <div><dt>Tomás · Artesanías</dt><dd id="quito-map-tomas"></dd></div>
-      <div><dt>Maite · Observatorio</dt><dd id="quito-map-maite"></dd></div>
-      <div><dt>Julián · El Ejido</dt><dd id="quito-map-julian"></dd></div>
-      <div><dt>Lucía · Jardín Botánico</dt><dd id="quito-map-lucia"></dd></div>
-      <div><dt>Camila · USFQ</dt><dd id="quito-map-camila"></dd></div>
-    </dl>
+    </section>
   </dialog>
   <dialog id="quito-office-dialog" class="pixel-panel" aria-labelledby="quito-office-title">
     <div class="dialog-head"><h2 id="quito-office-title" class="screen-heading">DESPACHO</h2><button class="pixel-button secondary close" aria-label="Cerrar despacho" data-close>VOLVER</button></div>

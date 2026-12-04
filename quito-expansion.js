@@ -242,25 +242,21 @@ function showQuitoSeals() {
   const seals = quitoSeals();
   const count = seals.filter(seal=>seal.earned).length;
   $('quito-seal-count').textContent = `${count} / ${seals.length} sellos`;
-  $('quito-clock-copy').textContent = quitoNight() ? 'Noche. Pulsa T para esperar al amanecer.' : 'Día. Pulsa T para esperar al anochecer.';
+  const progress = $('quito-seal-progress');
+  progress.max = seals.length;
+  progress.value = count;
   const list = $('quito-seals');
   list.textContent = '';
   for (const seal of seals) {
-    const row = quitoRow('li',`${seal.kind} · ${seal.title}`,seal.earned?'earned':'');
-    row.append(quitoRow('small',seal.earned?'Obtenido':'Pendiente'));
+    const row = quitoRow('li','',seal.earned?'earned':'');
+    const mark = quitoRow('span','','quito-stamp-icon');
+    mark.setAttribute('aria-hidden','true');
+    const copy = document.createElement('div');
+    copy.append(quitoRow('strong',seal.title),quitoRow('small',`${seal.kind} · ${seal.earned?'Obtenido':'Pendiente'}`));
+    row.append(mark,copy);
     list.append(row);
   }
   $('quito-unlock-copy').textContent = 'Trajes con 2 y 6 sellos. Discos con 1, 4, 7 y 9. Duelos secretos con 5 y 8.';
-  $('quito-corner-clues').textContent = Object.entries(quitoCorners).filter(([id])=>!quitoProgress.corners.includes(id))
-    .map(([,corner])=>corner.clue).join(' ') || 'Ya encontraste todos los rincones.';
-  const rivals = $('quito-night-rivals');
-  rivals.textContent = '';
-  for (const [id,person] of Object.entries(quitoNightRivals)) {
-    const unlocked = !person.seal || count>=person.seal;
-    const status = quitoProgress.wins.includes(id) ? 'Superado' : unlocked ? 'De noche' : `${person.seal} sellos`;
-    const name = unlocked ? `${person.name} · ${quitoRooms[person.room].name}` : 'Duelo secreto';
-    rivals.append(quitoRow('li',`${name} · ${status}`));
-  }
 }
 
 function openQuitoOffice(section) {
