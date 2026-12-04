@@ -188,10 +188,10 @@ const storyCast = {
     { name:'II · ASALTO ÁGIL', color:'#b1a1ff', speed:166, recovery:1.35, attacks:['rush','slam','sweep'] },
     { name:'III · SOMBRA DOBLE', color:'#f2a1ee', speed:173, recovery:1.40, attacks:['double-slam','rush','crossfire','wave'] },
   ] },
-  regent:{ name:'El Regente', art:22, color:'#ffb790', phaseHp:45, phases:[
-    { name:'I · CERCO', color:'#ffd39f', speed:147, recovery:1.28, attacks:['rush','pair-bombs','crush','triple'] },
-    { name:'II · ONDA ROTA', color:'#ffad83', speed:179, recovery:1.11, attacks:['wave','barrage','slam','rush','sweep'] },
-    { name:'III · ÚLTIMA LLAMA', color:'#ff8da3', speed:199, recovery:1.03, attacks:['triple-slam','barrage','wave','rush','crossfire'] },
+  condesa:{ name:'La Condesa', art:22, color:'#a6ead3', phaseHp:45, phases:[
+    { name:'I · CERCO', color:'#a6ead3', speed:147, recovery:1.28, attacks:['pair-bombs','rush','crush','triple'] },
+    { name:'II · JAQUE', color:'#ffc385', speed:179, recovery:1.11, attacks:['sweep','barrage','slam','rush','wave'] },
+    { name:'III · ÚLTIMA ORDEN', color:'#efa4d7', speed:199, recovery:1.03, attacks:['triple-slam','barrage','wave','rush','crossfire'] },
   ] },
 };
 const storyBase = { ...duelExterior, story:true, city:'Quito · Palacio Legislativo', walls:[], propSet:0, pavingLine:.7875,
@@ -221,7 +221,7 @@ const storyRooms = [
     rivals:[[369,0,19,6],[582,0,20,25],[739,0,19,6]],
     intro:[['speaker','¡Moción de orden! Las actas se quedan en este salón.','protest'],
       ['hero','El pleno tiene derecho a escucharlas. Vas a devolverlas, Vega.','advance']],
-    outro:[['speaker','Quédatelas. Soy el infiltrado del cartel de La Sombra y El Regente. Mi trabajo era distraer al pleno.','protest'],
+    outro:[['speaker','Quédatelas. La Condesa me mandó a distraer al pleno. La Sombra ya debe estar en Carondelet.','protest'],
       ['dissent','Mientras seguíamos en la Asamblea, el cartel tomó Carondelet. ¡La plaza está llena de humo!','protest'],
       ['hero','Ríos, avisa a la gente. Voy al Centro Histórico.','advance']] },
   { ...storyStreets, name:'Calle de La Ronda', sceneTitle:'CAPÍTULO II · LA RONDA', backdrop:'historia-ronda.webp',
@@ -252,17 +252,17 @@ const storyRooms = [
     medkits:[[222,FLOOR]],
     intro:[['shade','Vega cumplió su parte. Cuando llegaste, el palacio ya era nuestro.','protest'],
       ['hero','La plaza está despejada. Ahora sigue Carondelet.','advance']],
-    outro:[['shade','Venciste en la plaza. El Regente sigue adentro, en el Salón Amarillo.','settle'],
+    outro:[['shade','Venciste en la plaza. La Condesa sigue adentro, en el Salón Amarillo.','settle'],
       ['hero','Entonces esto todavía no acaba.','advance']] },
   { ...storyPalace, name:'Salón Amarillo', sceneTitle:'EL ÚLTIMO ASALTO', backdrop:'historia-salon-amarillo.webp',
-    music:'bossBattle', sceneCast:'regent', tint:'#7a434d', leader:storyCast.regent,
+    music:'bossBattle', sceneCast:'condesa', tint:'#7a434d', leader:storyCast.condesa,
     paving:['#452526','#704330','#8a5536','#a06b40','#ba8351','#dcaa67'],
-    embers:[[142,310],[784,316],[902,282]], guide:'Derrota al Regente y recupera Carondelet.',
-    blocks:[[335,342,118,table],[677,321,104,crates]], rivals:[[640,0,22]],
+    embers:[[142,310],[784,316],[902,282]], guide:'Derrota a La Condesa y recupera Carondelet.',
+    blocks:[[335,342,118,table],[677,321,104,crates]], rivals:[[640,0,storyCast.condesa.art]],
     medkits:[[218,FLOOR],[394,342],[565,FLOOR],[806,FLOOR]],
     kitDrops:{ pads:[[136,FLOOR],[491,FLOOR],[644,FLOOR],[739,321]], first:2.3,interval:6.8,lifetime:10.5,heal:50,phaseDelay:1.1 },
-    intro:[['regent','Llegaste lejos. Pero para recuperar el palacio todavía tienes que pasar por mí.','protest'],
-      ['hero','Tu banda se acabó aquí. Carondelet vuelve a abrir sus puertas.','advance']],
+    intro:[['condesa','Vega distrajo a la Asamblea. La Sombra tomó la plaza. Y ahora has venido hasta mi salón.','protest'],
+      ['hero','La plaza está libre. Tu último turno termina aquí.','advance']],
     ending:[['dissent','Los bomberos ya entraron por la plaza. La banda se rindió y la gente está a salvo.','settle'],
       ['hero','Carondelet está de vuelta. Mañana retomamos el informe donde lo dejamos.','settle']] },
 ];
@@ -600,6 +600,8 @@ const knockoutSheets = Object.fromEntries(knockoutArts.map(id => [id,loadImage(`
 const supportSheets = [loadImage('support-0.webp'),loadImage('support-1.webp')];
 const tintedSupportSheets = supportSheets.map(() => new Map());
 const bossActionSheet = loadImage('boss-actions.webp');
+const bombArt = loadImage('bombas-arcade.webp');
+const firstAidArt = loadImage('botiquines-arcade.webp');
 const scenes = stages.map((_, index) => loadImage(`scene-${index}.webp`));
 const panoramas = stages.map((stage, index) => stage.gang ? scenes[index] : loadImage(`panorama-${index}.webp`));
 const floors = stages.map((_, index) => loadImage(`floor-${index}.webp`));
@@ -903,26 +905,27 @@ const fullscreenRoot = document.documentElement;
 let viewportExpanded = false;
 let fullscreenPending = false;
 let fullscreenMessageTimer;
+let fullscreenKeyboardLocked = false;
 
 function fullscreenMode() {
-  const element = document.fullscreenElement ?? document.webkitFullscreenElement;
-  return element===fullscreenRoot ? 'native' : viewportExpanded ? 'viewport' : '';
+  return document.fullscreenElement===fullscreenRoot ? 'native' : viewportExpanded ? 'viewport' : '';
 }
 
 function refreshFullscreenControls() {
   const mode = fullscreenMode();
+  if (mode!=='native' && fullscreenKeyboardLocked) {
+    navigator.keyboard.unlock();
+    fullscreenKeyboardLocked = false;
+  }
   if (mode) fullscreenRoot.dataset.gameFullscreen = mode;
   else delete fullscreenRoot.dataset.gameFullscreen;
   for (const id of ['title-fullscreen','pause-fullscreen']) {
     const button = $(id);
     button.querySelector('.display-label').textContent =
       mode==='native' ? 'SALIR DE PANTALLA' : mode==='viewport' ? 'REDUCIR VISTA' : 'PANTALLA COMPLETA';
-    button.title = mode==='native' ? 'Salir de pantalla completa (F o Esc)' :
-      mode==='viewport' ? 'Reducir vista (F o Esc)' : 'Pantalla completa (F)';
+    button.title = mode==='native' ? 'Salir de pantalla completa (F)' :
+      mode==='viewport' ? 'Reducir vista (F)' : 'Pantalla completa (F)';
   }
-  $('pause-key').textContent = mode ? 'P' : 'ESC';
-  $('pause').setAttribute('aria-keyshortcuts',mode?'P':'Escape P');
-  $('controls-pause-escape').hidden = Boolean(mode);
   if (state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
     canvas.focus({preventScroll:true});
   }
@@ -943,25 +946,31 @@ async function toggleGameFullscreen() {
   try {
     const mode = fullscreenMode();
     if (mode==='native') {
-      const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
-      await exit.call(document);
+      await document.exitFullscreen();
     } else if (mode==='viewport') {
       viewportExpanded = false;
       fullscreenMessage('');
     } else {
-      const request = fullscreenRoot.requestFullscreen ?? fullscreenRoot.webkitRequestFullscreen;
-      const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled;
-      if (request && enabled!==false) {
+      // Native fullscreen is only used if the browser can give Escape to the
+      // game. Otherwise keep the expanded layout inside the browser viewport.
+      if (fullscreenRoot.requestFullscreen && document.fullscreenEnabled!==false && navigator.keyboard?.lock) {
         try {
-          await request.call(fullscreenRoot);
-          return;
-        } catch {}
+          await fullscreenRoot.requestFullscreen();
+          await navigator.keyboard.lock(['Escape']);
+          if (fullscreenMode()==='native') {
+            fullscreenKeyboardLocked = true;
+            return;
+          }
+          navigator.keyboard.unlock();
+        } catch {
+          if (fullscreenMode()==='native') await document.exitFullscreen();
+        }
       }
       viewportExpanded = true;
       fullscreenMessage('Vista ampliada. El navegador mantiene sus barras.');
     }
   } catch {
-    fullscreenMessage('El navegador no pudo salir de pantalla completa. Prueba con Esc.');
+    fullscreenMessage('El navegador no pudo cambiar la vista.');
   } finally {
     fullscreenPending = false;
     refreshFullscreenControls();
@@ -2862,14 +2871,22 @@ function drawFurniture(object) {
   }
 }
 
+function drawArcadePropFrame(sheet,frame,x,ground,width,height) {
+  if (!sheet.complete || !sheet.naturalWidth) return false;
+  const cell = 128;
+  ctx.drawImage(sheet,frame%4*cell,Math.floor(frame/4)*cell,cell,cell,
+    Math.round(x-width/2),Math.round(ground-height),Math.round(width),Math.round(height));
+  return true;
+}
+
 function drawMedkit(kit) {
   if (kit.used || !visible(kit.x)) return;
   const { x } = kit;
   const clock = state.clock;
   const landing = kit.landsAt === undefined ? 0 : clamp((kit.landsAt-clock)/medkitLandingTime,0,1);
   const dropHeight = motionReduced ? 0 : 42*landing*landing;
-  const y = kit.y+5-Math.round(dropHeight);
   const ground = kit.y+22;
+  const bottom = ground-Math.round(dropHeight);
   const support = surfaceBelow(x,ground,4);
   drawContactShadow(x,ground,34-dropHeight*.28,4,.33-dropHeight*.003,support);
   if (kit.expiresAt !== undefined) {
@@ -2877,17 +2894,18 @@ function drawMedkit(kit) {
     const glow = remaining<.25 ? '#f9c176' : '#a4ffe0';
     rect(x-23,ground+3,46,4,'#132638');
     rect(x-22,ground+4,Math.max(1,Math.round(44*remaining)),2,glow);
-    label('BOTIQUÍN',x,y-25,glow,12);
+    label('BOTIQUÍN',x,bottom-43,glow,12);
   }
-  rect(x-10,y-17,20,9,'#15243b');
-  rect(x-6,y-15,12,5,'#ccf3ec');
-  rect(x-20,y-11,40,28,'#131e34');
-  rect(x-17,y-8,34,21,'#e5f4eb');
-  rect(x-16,y+9,32,4,'#8bbfaa');
-  rect(x-10,y-12,20,4,'#f9fff0');
-  rect(x-3,y-6,6,16,'#188266');
-  rect(x-8,y-1,16,6,'#188266');
-  if (!motionReduced && (clock+x*.02)%1.3 > .9) rect(x+21,y-10,4,4,'#b4fff0');
+  const sinceLanding = clock-(kit.landsAt ?? -Infinity);
+  const sparkle = (clock+x*.017)%1.9;
+  const frame = motionReduced ? 0 : sinceLanding>=0 && sinceLanding<.09 ? 2 :
+    sparkle>1.76 ? 3 : sparkle>1.60 ? 1 : 0;
+  if (!drawArcadePropFrame(firstAidArt,frame,x,bottom,49,46)) {
+    rect(x-19,bottom-28,38,28,'#233743');
+    rect(x-16,bottom-25,32,22,'#f1e6cc');
+    rect(x-3,bottom-22,6,16,'#178169');
+    rect(x-8,bottom-17,16,6,'#178169');
+  }
 }
 
 function scenery() {
@@ -3303,31 +3321,36 @@ function drawSweep({x,y,age,warning,radius,face,impact}) {
 
 function drawArcadeBomb(bomb) {
   if (bomb.exploded) {
-    const progress = clamp((bomb.age-bomb.lifetime)/.30,0,1);
-    const width = bomb.radius*(.42+progress*.72);
-    ctx.globalAlpha = 1-progress*.82;
-    for (let i=-3;i<=3;i++) {
-      const height = (50-Math.abs(i)*9)*(1-progress*.59);
-      const x = bomb.x+i*width*.23;
-      rect(x-width*.19,FLOOR-height,width*.38,height,'#933b79');
-      rect(x-width*.14,FLOOR-height*.86,width*.28,height*.72, i%2 ? '#ffa371' : '#ffc68b');
-      if (Math.abs(i)<2) rect(x-5,FLOOR-height*.76,10,height*.46,'#fff1a7');
+    const age = bomb.age-bomb.lifetime;
+    const frame = motionReduced ? 5 : age<.045 ? 4 : age<.14 ? 5 : age<.23 ? 6 : 7;
+    ctx.save();
+    ctx.globalAlpha = 1-clamp((age-.12)/.18,0,1)*.75;
+    if (!drawArcadePropFrame(bombArt,frame,bomb.x,FLOOR+1,bomb.radius*2.07,bomb.radius*1.53)) {
+      rect(bomb.x-bomb.radius,FLOOR-9,bomb.radius*2,12,'#ffc18c');
+      rect(bomb.x-bomb.radius*.55,FLOOR-22,bomb.radius*1.1,22,'#ff8e69');
     }
-    ctx.globalAlpha = 1;
+    ctx.restore();
     return;
   }
   const t = clamp(bomb.age/bomb.flight,0,1);
   const x = bomb.fromX+(bomb.x-bomb.fromX)*t;
   const y = bomb.fromY+(FLOOR-16-bomb.fromY)*t-130*t*(1-t)*4;
-  const lit = motionReduced || Math.floor(bomb.age*7)%2 === 0;
-  rect(x-6,y-24,12,6,'#33243c');
-  rect(x-2,y-26,4,7,lit ? '#ffe694' : '#da7d8c');
-  rect(x-8,y-13,16,26,'#1f1733');
-  rect(x-13,y-8,26,16,'#1f1733');
-  rect(x-9,y-8,18,17,'#9662ae');
-  rect(x-7,y-7,8,6,'#eeb7e5');
-  rect(x+3,y+4,7,5,'#623b86');
-  if (t===1 && bomb.age > bomb.lifetime-.36) label('!',x,y-29,'#ffe590',20);
+  const hot = t===1 && bomb.age>bomb.lifetime-.36;
+  const blink = !motionReduced && Math.floor(bomb.age*11)%2===0;
+  const frame = t<1 ? Number(blink) : hot && (blink || motionReduced) ? 3 : 2;
+  if (hot) {
+    const color = blink ? '#fff0a9' : '#f6ad88';
+    rect(x-bomb.radius,FLOOR+2,bomb.radius*2,3,'#e69b696a');
+    rect(x-bomb.radius,FLOOR-1,3,7,color);
+    rect(x+bomb.radius-3,FLOOR-1,3,7,color);
+  }
+  const proximity = clamp(1-(FLOOR-16-y)/155,.17,1);
+  drawContactShadow(x,FLOOR,26*proximity,4,.34*proximity);
+  if (!drawArcadePropFrame(bombArt,frame,x,y+16,46,46)) {
+    rect(x-11,y-10,22,21,'#402643');
+    rect(x-3,y-20,6,11,hot ? '#ffa761' : '#ffdb97');
+  }
+  if (hot) label('!',x,y-37,'#ffe590',18);
 }
 
 function drawRivalPulse({x,y,vx,color,trail,signature}) {
@@ -4077,7 +4100,7 @@ window.addEventListener('keydown', (event) => {
   if (event.code !== 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) unlockSound(event);
   if (shownDialog()) return;
   const displayKey = event.code==='KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey;
-  if (displayKey || (event.code==='Escape' && fullscreenMode())) {
+  if (displayKey) {
     event.preventDefault();
     if (!event.repeat) toggleGameFullscreen();
     return;
@@ -4175,7 +4198,6 @@ $('pause').addEventListener('click',pause);
 $('title-fullscreen').addEventListener('click',toggleGameFullscreen);
 $('pause-fullscreen').addEventListener('click',toggleGameFullscreen);
 document.addEventListener('fullscreenchange',refreshFullscreenControls);
-document.addEventListener('webkitfullscreenchange',refreshFullscreenControls);
 $('rival-view').addEventListener('click',event => {
   if (state?.status!=='playing') return;
   rivalVisionEnabled = !rivalVisionEnabled;
