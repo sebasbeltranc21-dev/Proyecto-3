@@ -37,13 +37,13 @@ const quitoLightFiles = {
 };
 
 const quitoNightRivals = {
-  maribel:{ name:'Maribel', art:27, color:'#de90cd', hp:24, title:'Asalto entre faroles', room:'teatro', x:780, seal:0,
+  maribel:{ name:'Maribel', art:38, styleArt:27, color:'#de90cd', hp:24, title:'Asalto entre faroles', room:'teatro', x:780, seal:0,
     moves:[{reach:65,warning:.21,damage:12},{reach:126,warning:.35,damage:18,lunge:294}] },
-  simon:{ name:'Simón', art:33, color:'#83dcd2', hp:26, title:'Guardia de medianoche', room:'ronda', x:1120, seal:0,
+  simon:{ name:'Simón', art:39, styleArt:33, color:'#83dcd2', hp:26, title:'Guardia de medianoche', room:'ronda', x:1120, seal:0,
     moves:[{reach:77,warning:.27,damage:12},{reach:139,warning:.42,damage:19,lunge:330}] },
-  farolera:{ name:'La Farolera', art:34, color:'#ffc680', hp:33, title:'Duelo de los balcones', room:'pasaje', x:307, seal:5,
+  farolera:{ name:'La Farolera', art:40, styleArt:34, color:'#ffc680', hp:33, title:'Duelo de los balcones', room:'pasaje', x:307, seal:5,
     moves:[{reach:77,warning:.22,damage:15},{reach:141,warning:.35,damage:21,lunge:354},{reach:121,warning:.44,damage:24,impact:true}] },
-  relojero:{ name:'El Relojero', art:28, color:'#b9a5ff', hp:40, title:'El último toque', room:'gabinete', x:365, seal:8,
+  relojero:{ name:'El Relojero', art:41, styleArt:28, color:'#b9a5ff', hp:40, title:'El último toque', room:'gabinete', x:365, seal:8,
     moves:[{reach:86,warning:.21,damage:16},{reach:148,warning:.30,damage:23,lunge:395},{reach:132,warning:.41,damage:25,impact:true}] },
 };
 
@@ -602,12 +602,13 @@ function quitoAlternateBackdrop() {
   return quitoLighting[room]?.[quitoNight()?'night':'day'] ?? null;
 }
 
-function drawQuitoExtraPerson(art,x,filter,guitar=false) {
+function drawQuitoExtraPerson(art,x,{filter='none',guitar=false,gesture=true}={}) {
   const sheet = motionSheets[art];
   if (!sheet?.complete || !sheet.naturalWidth) return;
   const age = state.quito.talk?.age ?? state.clock;
   const tick = Math.floor(age*5+x*.02);
-  const pose = motionReduced ? motion.idle : tick%7<2 ? motion.gesture : tick%7<4 ? motion.alert : motion.idle;
+  const beat = tick%7;
+  const pose = motionReduced ? motion.idle : gesture && beat<2 ? motion.gesture : beat<4 ? motion.alert : motion.idle;
   ctx.save();
   ctx.translate(x,FLOOR);
   ctx.scale(Math.sign(state.player.x-x)||-1,1);
@@ -631,9 +632,9 @@ function drawQuitoExtraPoint(point,active) {
     drawQuitoOfficeProp(x,point.office,active);
     return;
   }
-  if (point.art) drawQuitoExtraPerson(point.art,x,point.nightRival?'hue-rotate(30deg) saturate(.87)':'none',point.activity==='rhythm');
+  if (point.art) drawQuitoExtraPerson(point.art,x,{guitar:point.activity==='rhythm',gesture:!point.nightRival});
   if (point.activity==='rhythm') {
-    drawQuitoExtraPerson(33,x+61,'hue-rotate(16deg)');
+    drawQuitoExtraPerson(33,x+61,{filter:'hue-rotate(16deg)'});
     drawSerenadeNotes(x+26,FLOOR-118,state.clock);
   }
   if (point.activity==='sky') {

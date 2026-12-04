@@ -538,7 +538,8 @@ const furnitureSheets = stages.slice(0,alertStage+1).map((_, index) => loadImage
 const sprites = Object.fromEntries([...spriteIds].map(id => [id,loadImage(`sprite-${id}.webp`)]));
 const combatSheets = characters.map(character => loadImage(`combat-${character.art}.webp`));
 const motionSheets = Object.fromEntries([...spriteIds].map(id => [id,loadImage(`motion-${id}.webp`)]));
-const knockoutSheets = Object.fromEntries([0,1,2,3,8,9,10,11,18,20,21,22].map(id => [id,loadImage(`knockout-${id}.webp`)]));
+const knockoutArts = [0,1,2,3,8,9,10,11,18,20,21,22,...Object.values(quitoNightRivals).map(person=>person.art)];
+const knockoutSheets = Object.fromEntries(knockoutArts.map(id => [id,loadImage(`knockout-${id}.webp`)]));
 const supportSheets = [loadImage('support-0.webp'),loadImage('support-1.webp')];
 const tintedSupportSheets = supportSheets.map(() => new Map());
 const bossActionSheet = loadImage('boss-actions.webp');
@@ -1081,10 +1082,12 @@ function createRival({ x, hp, order=0, ledge=null, party=null, sprite, opponent=
   const card = opponent===null ? null : characters[opponent];
   const y = ledge?.y ?? FLOOR;
   const faction = party ? factions[party] : null;
+  const art = sprite ?? faction.sprite;
   return { x,y,home:entry?.target ?? x,ledge,grounded:true,vx:0,vy:0,face:entry?.side ?? -1,hp,maxHp:hp,phase:order*.51,
     windup:.6,hit:0,flash:0,pulse:0,done:false,party,walking:false,stride:0,landing:0,ready:false,
     patrol:order%2?1:-1,nextHop:.9+(order%4)*.56,chaseUntil:0,nextClimb:0,climbX:null,
-    color:card?.color ?? faction?.color ?? assembly?.color ?? gangPalette[sprite],sprite:sprite ?? faction.sprite,assemblyLeader,
+    color:card?.color ?? faction?.color ?? assembly?.color ?? gangPalette[sprite],sprite:art,
+    style:rivalStyles[assembly?.styleArt ?? art] ?? defaultRivalStyle,assemblyLeader,
     boss,card,opponent,duelMove:null,focus:18,guard:0,attacks:0,attack:null,bossPhase:0,shifting:0,slam:null,
      duelPhase:0,nextTechnique:2.10,support:Boolean(entry),uniform,entry };
 }
@@ -1931,7 +1934,7 @@ function updateRivals(dt) {
     updateRivalMotion(rival,dt);
     if (rival.card) { updateDuelRival(rival,dt); continue; }
     if (rival.done || (rival.boss && (!state.duelStarted || rival.shifting>0)) || rival.hit>0 || !rival.grounded || rival.pulse>0) continue;
-    const style = rivalStyles[rival.sprite] ?? defaultRivalStyle;
+    const { style } = rival;
     const phase = rival.boss ? bossPhase(rival) : null;
     const delta = player.x-rival.x;
     const distance = Math.abs(delta);
