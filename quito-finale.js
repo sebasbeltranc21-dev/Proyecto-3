@@ -3,14 +3,15 @@ const quitoFinaleName = 'Última noche en La Ronda';
 const quitoFinaleVenue = 'Candela de La Ronda';
 const quitoFinaleDuration = 55.5;
 const quitoFinaleFadeAt = 53.85;
-const finaleFrameWidth = 112;
-const finaleFrameHeight = 124;
-const finaleDancerWidth = 160;
-const finaleDancerHeight = 176;
+const finaleCanvasWidth = 960;
+const finaleCanvasHeight = 540;
+const finaleFrameWidth = 160;
+const finaleFrameHeight = 176;
 const finaleGround = 169;
-const finaleFramesPerBeat = 8;
-const finaleBeatsPerPhrase = 2;
-const finaleClosingBeat = 104;
+const finaleFramesPerBeat = 12;
+const finaleFramesPerPhrase = 16;
+const finaleClosingPhrase = 79;
+const finaleClosingPose = 4;
 const finaleCreatorLines = [
   { title:'Llegaste muy lejos', text:'Recorriste Quito, llenaste el pasaporte y volviste a La Ronda para la última noche. Me alegra que hayas llegado hasta aquí.' },
   { title:'Gracias por jugar', text:'Gracias por recorrer este Quito conmigo. Ya hicieron espacio para ti en la pista. Esta última canción es para ti.' },
@@ -43,8 +44,8 @@ const finaleShots = [
   { at:51,angle:'high',zoom:1,pan:0 },
   { at:53,angle:'front',zoom:1.27,pan:0 },
 ];
-const finaleDanceFiles = ['paso','contratiempo','saludo','cierre'];
-const finaleDanceOrder = [0,0,1,0,1,0,2,0,1,2,0,2];
+const finaleDanceFiles = ['lateral','vuelta'];
+const finaleDanceOrder = [0,0,1,0,1,0,1,1];
 const finaleGlow = ['#57dbe9','#f5a888','#e57abd','#a58bfa','#ffdc95'];
 let quitoFinaleReady = false;
 let quitoFinale = null;
@@ -88,7 +89,7 @@ function buildFinaleCast(hero) {
 
 function prepareFinaleAssets() {
   const rooms = Object.fromEntries(Object.entries(finaleAngles).map(([key,angle])=>[key,loadImage(angle.file)]));
-  const dances = finaleDanceFiles.map(file=>loadImage(`quito-candela-baile-${file}.webp`));
+  const dances = finaleDanceFiles.map(file=>loadImage(`quito-candela-cumbia-${file}.webp`));
   return Promise.all([...dances,...Object.values(rooms)].map(image=>image.decode())).then(()=>({rooms,dances}));
 }
 
@@ -271,30 +272,31 @@ function drawFinaleLights(paint,angle,time,detail) {
   paint.restore();
 }
 
-function positionFinaleDancer(dancer,angle,time,high) {
+function positionFinaleDancer(dancer,angle,time) {
   const beat=Math.max(0,(time-.02)*2);
-  const offset=dancer.lead?0:(dancer.index%4)*.14;
+  const offset=dancer.lead?0:(dancer.index%4)*.11;
   const localBeat=beat+offset;
-  const closing=localBeat>=finaleClosingBeat;
-  const phrase=Math.floor(localBeat/finaleBeatsPerPhrase);
+  const groove=localBeat*finaleFramesPerBeat;
+  const phrase=Math.floor(groove/finaleFramesPerPhrase);
+  const closing=phrase>=finaleClosingPhrase;
+  const phase=groove%finaleFramesPerPhrase;
   const group=dancer.lead?0:dancer.index%3;
-  const clip=closing?3:finaleDanceOrder[(phrase+group)%finaleDanceOrder.length];
-  const frame=closing ? Math.min(16,Math.floor((localBeat-finaleClosingBeat)*finaleFramesPerBeat)) :
-    Math.floor((localBeat%finaleBeatsPerPhrase)*finaleFramesPerBeat);
+  const clip=closing?1:finaleDanceOrder[(phrase+group)%finaleDanceOrder.length];
+  const frame=closing?Math.min(finaleClosingPose,Math.floor(groove-finaleClosingPhrase*finaleFramesPerPhrase)):Math.floor(phase);
+  const transfer=closing||motionReduced?0:Math.sin(phase/finaleFramesPerPhrase*Math.PI*2)*(clip===0?.012:-.009);
   const crescent=dancer.lead||motionReduced?0:Math.min(clamp((time-25.5)/3,0,1),clamp((49-time)/3,0,1));
-  const u=.50+(dancer.u-.50)*(1-crescent*.09);
+  const u=.50+(dancer.u-.50)*(1-crescent*.09)+transfer;
   const back=dancer.v+crescent*(Math.abs(dancer.u-.50)-.23)*.21;
   const [x,y]=finaleGroundPoint(angle,u,back);
   const scale=(angle.scale[0]+(angle.scale[1]-angle.scale[0])*back)*(dancer.lead?1.17:1);
   const face=dancer.u>.5?-1:1;
-  const height=(high ? .80 : 1)*scale;
-  return { x:Math.round(x),y:Math.round(y),scale,height,face,clip,frame,row:finaleAtlasRows.get(dancer.art) };
+  return { x:Math.round(x),y:Math.round(y),scale,face,clip,frame,row:finaleAtlasRows.get(dancer.art) };
 }
 
-function drawFinaleDancers(paint,scene,angle,high) {
-  const actors=scene.dancers.map(actor=>positionFinaleDancer(actor,angle,scene.time,high)).sort((a,b)=>a.y-b.y);
+function drawFinaleDancers(paint,scene,angle) {
+  const actors=scene.dancers.map(actor=>positionFinaleDancer(actor,angle,scene.time)).sort((a,b)=>a.y-b.y);
   const pixels=(actor,y,height)=>paint.drawImage(scene.art.dances[actor.clip],actor.frame*finaleFrameWidth,actor.row*finaleFrameHeight,
-    finaleFrameWidth,finaleFrameHeight,-finaleDancerWidth/2*actor.scale,y,finaleDancerWidth*actor.scale,height);
+    finaleFrameWidth,finaleFrameHeight,-finaleFrameWidth/2*actor.scale,y,finaleFrameWidth*actor.scale,height);
   paint.save();
   finalePath(paint,angle.floor);
   paint.clip();
@@ -303,7 +305,7 @@ function drawFinaleDancers(paint,scene,angle,high) {
     paint.translate(actor.x,actor.y);
     paint.scale(actor.face,-1);
     paint.globalAlpha=.125;
-    pixels(actor,-finaleGround*actor.height*.29,finaleDancerHeight*actor.height*.29);
+    pixels(actor,-finaleGround*actor.scale*.29,finaleFrameHeight*actor.scale*.29);
     paint.restore();
   }
   paint.restore();
@@ -315,14 +317,23 @@ function drawFinaleDancers(paint,scene,angle,high) {
     paint.save();
     paint.translate(actor.x,actor.y);
     paint.scale(actor.face,1);
-    pixels(actor,-finaleGround*actor.height,finaleDancerHeight*actor.height);
+    pixels(actor,-finaleGround*actor.scale,finaleFrameHeight*actor.scale);
     paint.restore();
   }
 }
 
 function drawQuitoFinale() {
   const scene=quitoFinale;
-  const paint=$('quito-finale-canvas').getContext('2d');
+  const surface=$('quito-finale-canvas');
+  const paint=surface.getContext('2d');
+  const cssWidth=Math.min(surface.clientWidth,surface.clientHeight*finaleCanvasWidth/finaleCanvasHeight);
+  const factor=clamp(Math.ceil(cssWidth*(window.devicePixelRatio||1)/finaleCanvasWidth*4)/4,1,2);
+  const width=finaleCanvasWidth*factor, height=finaleCanvasHeight*factor;
+  if (surface.width!==width || surface.height!==height) {
+    surface.width=width;
+    surface.height=height;
+  }
+  paint.setTransform(factor,0,0,factor,0,0);
   const {time}=scene;
   while (scene.shot<finaleShots.length-1 && time>=finaleShots[scene.shot+1].at) scene.shot++;
   const shot=finaleShots[scene.shot];
@@ -339,7 +350,7 @@ function drawQuitoFinale() {
   paint.translate(-offsetX,-offsetY);
   paint.drawImage(scene.art.rooms[shot.angle],0,0,960,540);
   drawFinaleLights(paint,angle,time,shot.ball);
-  if (!shot.ball) drawFinaleDancers(paint,scene,angle,shot.angle==='high');
+  if (!shot.ball) drawFinaleDancers(paint,scene,angle);
   paint.restore();
   const fade=1-finaleMusicGain();
   paint.fillStyle=`rgba(16,9,24,${fade})`;
