@@ -4,6 +4,9 @@ const sceneAmbience = (() => {
   // Coordinates refer to the source artwork on a 1000 × 1000 grid. They
   // follow the same crop and camera as the scenery, even when the floor splits it.
   const profiles = new Map();
+  // The original exterior train art is shared, while each station has a clean track behind it.
+  const metroExterior = new Image();
+  metroExterior.src = 'assets/quito-estacion.webp';
   function register(files, effects) {
     const plants = effects.plants ?? effects.leaves?.map(([x,y,w,h])=>[x,y,w,Math.round(h*.62),'tree']);
     const profile = { ...effects, wind:[...(effects.cloth ?? []),...(plants ?? [])] };
@@ -379,8 +382,25 @@ const sceneAmbience = (() => {
       [43,936,131,51,'flower',null,'cream'],[854,933,146,57,'flower',null,'cream']],
     lights:[[242,443,22,908],[420,507,23,922],[641,505,22,944],[907,477,25,933]],
   });
-  register('quito-estacion quito-luz-estacion-noche', {
-    station:true, lights:[[91,179,47,928,blue],[390,176,52,902,blue],[809,178,48,896,blue],[621,553,26,875,blue]],
+  register('quito-anden-magdalena', {
+    station:[205,1000,765], lights:[[109,320,35,904],[359,120,48,922],[658,124,52,925],[900,121,47,918]],
+    plants:[[247,333,136,145,'tree',null,'lamplight'],[332,409,52,65,'flower']],
+  });
+  register('quito-anden-sanfrancisco', {
+    station:[218,843,791], lights:[[109,363,36,909],[375,143,42,902],[656,133,46,923],[947,354,35,935]],
+  });
+  register('quito-anden-alameda', {
+    station:[198,1000,777], lights:[[116,739,34,891],[224,150,50,913],[604,143,53,921],[965,140,48,919]],
+  });
+  register('quito-anden-ejido', {
+    station:[230,1000,802], lights:[[110,763,30,918],[420,160,45,936],[650,230,50,943,'#dda3ff'],[963,160,47,922]],
+  });
+  register('quito-anden-carolina', {
+    station:[190,1000,789], lights:[[105,738,37,907],[316,101,55,917,'#aaf7aa'],[652,102,54,927,'#aaf7aa'],[798,360,35,928]],
+  });
+  register('quito-anden-usfq', {
+    station:[253,1000,801], lights:[[126,41,37,908],[424,41,39,932],[729,41,41,939],[871,375,31,919,'#ff896e']],
+    plants:[[86,291,90,182,'tree',null,'lamplight'],[166,371,61,143,'tree',null,'lamplight']],
   });
   register('quito-tren', {
     railcar:true, lights:[[162,103,47,954,blue],[499,101,55,949,blue],[845,103,49,952,blue]],
@@ -644,35 +664,30 @@ const sceneAmbience = (() => {
     return t*t*(3-2*t);
   }
 
-  function drawStation(ctx,img,time,base,railcar) {
-    const slide = 1-ease((time-.12)/1.58);
-    const open = ease((time-1.62)/.49);
+  function drawStation(ctx,time,base,railcar,track,still) {
+    if (!metroExterior.complete || !metroExterior.naturalWidth) return;
+    const [left,right,foot] = track;
+    const trainHeight = 294;
+    const top = foot-trainHeight;
+    const scaleX = (unit-left)/766;
+    const scaleY = trainHeight/391;
+    const slide = still ? 0 : 1-ease((time-.12)/1.58);
+    const open = still ? 1 : ease((time-1.62)/.49);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(234,420,766,391);
+    ctx.rect(left,top,right-left,trainHeight);
     ctx.clip();
+    ctx.translate(left-234*scaleX,top-420*scaleY);
+    ctx.scale(scaleX,scaleY);
     ctx.globalAlpha = base;
-    if (slide>0) {
-      for (let x=234;x<1000;x+=181) {
-        source(ctx,img,306,420,89,43,x,420,181,371);
-        source(ctx,img,269,857,157,55,x,741,181,76);
-      }
-      ctx.globalAlpha = base*.56;
-      px(ctx,234,442,766,369,'#142235');
-      ctx.globalAlpha = base;
-      px(ctx,234,718,766,5,'#354152');
-      px(ctx,234,756,766,5,'#6c737a');
-      px(ctx,234,770,766,4,'#333e4c');
-      ctx.save();
-      const offset = Math.round(slide*774);
-      ctx.translate(offset,0);
-      polygon(ctx,[[234,804],[235,646],[245,568],[258,522],[270,490],[295,470],
-        [419,470],[436,438],[519,438],[539,470],[760,470],[775,438],[854,438],[874,470],[1000,470],[1000,804]]);
-      ctx.clip();
-      source(ctx,img,234,420,766,391);
-      ctx.restore();
-    }
-    slidingDoors(ctx,img,570,526,106,273,open,[railcar,735,261,191,644]);
+    ctx.save();
+    ctx.translate(Math.round(slide*774),0);
+    polygon(ctx,[[234,804],[235,646],[245,568],[258,522],[270,490],[295,470],
+      [419,470],[436,438],[519,438],[539,470],[760,470],[775,438],[854,438],[874,470],[1000,470],[1000,804]]);
+    ctx.clip();
+    source(ctx,metroExterior,234,420,766,391);
+    ctx.restore();
+    if (!slide) slidingDoors(ctx,metroExterior,570,526,106,273,open,[railcar,735,261,191,644]);
     ctx.restore();
   }
 
@@ -680,7 +695,7 @@ const sceneAmbience = (() => {
     const moving = ease(time/.55)*ease((trip-time)/.52);
     const open = .75*(1-ease(time/.42))+ease((time-trip+.48)/.45)*.83;
     ctx.globalAlpha = base;
-    slidingDoors(ctx,img,405,232,191,584,open,[platform,432,291,196,647]);
+    slidingDoors(ctx,img,405,232,191,584,open,[platform,47,280,139,558]);
     for (const [x,y,w,h] of [[102,300,240,208],[661,300,237,208]]) {
       ctx.save();
       ctx.beginPath();
@@ -698,12 +713,11 @@ const sceneAmbience = (() => {
     }
   }
 
-  function draw(ctx,img,sx,sy,sw,sh,x,y,w,h,time,{ night=true,plane='both',trip=4.8,metroView }={}) {
+  function draw(ctx,img,sx,sy,sw,sh,x,y,w,h,time,{ night=true,plane='both',trip=4.8,metroView,still=false }={}) {
     ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
-    if (!time) return;
     const file = img.src.slice(img.src.lastIndexOf('/')+1).split('.')[0];
     const profile = profiles.get(file);
-    if (!profile) return;
+    if (!profile || (!time && !(still && profile.station && plane!=='floor'))) return;
     const base = ctx.globalAlpha;
     ctx.save();
     ctx.beginPath();
@@ -712,10 +726,11 @@ const sceneAmbience = (() => {
     ctx.translate(x-sx*w/sw,y-sy*h/sh);
     ctx.scale(img.naturalWidth*w/sw/unit,img.naturalHeight*h/sh/unit);
     if (plane!=='floor') {
-      if (profile.station) drawStation(ctx,img,time,base,metroView);
+      if (profile.station) drawStation(ctx,time,base,metroView,profile.station,still);
       if (profile.railcar) drawRailcar(ctx,img,time,trip,base,metroView);
       if (profile.sky) drawSky(ctx,profile.sky,time,base,night);
     }
+    if (!time) { ctx.restore(); return; }
     if (profile.wind.length) {
       const {a,d,e,f} = ctx.getTransform();
       sceneWind.draw(ctx,img,profile.wind,time,base,{

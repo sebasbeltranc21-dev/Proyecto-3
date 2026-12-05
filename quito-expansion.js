@@ -39,7 +39,6 @@ const quitoLightFiles = {
   usfq:{night:'quito-luz-usfq-noche.webp'},
   'acceso-usfq':{night:'quito-luz-acceso-usfq-noche.webp'},
   campus:{night:'quito-cuadrangulo-noche.webp'},
-  metro:{night:'quito-luz-estacion-noche.webp'},
 };
 
 const quitoNightRivals = {
@@ -664,8 +663,7 @@ function bindQuitoExpansion() {
 }
 
 function quitoAlternateBackdrop() {
-  const room = state.stage.station ? 'metro' : state.quito.room;
-  return quitoLighting[room]?.[quitoNight()?'night':'day'] ?? null;
+  return quitoLighting[state.quito.room]?.[quitoNight()?'night':'day'] ?? null;
 }
 
 function drawQuitoExtraPerson(art,x,{filter='none',guitar=false,gesture=true}={}) {

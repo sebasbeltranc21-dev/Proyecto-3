@@ -307,21 +307,21 @@ const quitoBase = { ...duelExterior, city:'Quito · Centro Histórico', kitDrops
 const quitoLegislative = { ...quitoBase, city:'Quito · Palacio Legislativo',
   guide:'Pulsa E en las puertas y junto a los guías. Consulta la ruta con M.' };
 const metroStops = {
-  magdalena:{ name:'La Magdalena', area:'magdalena', streetX:162, exitX:251, color:'#f59a92',
+  magdalena:{ name:'La Magdalena', area:'magdalena', streetX:162, exitX:251, color:'#f59a92', platformEdge:.800,
     arrival:'La Magdalena · Sal a la avenida y sigue los carteles hacia el parque.' },
-  sanfrancisco:{ name:'San Francisco', area:'sanfrancisco', streetX:178, exitX:260, color:'#f2cb78',
+  sanfrancisco:{ name:'San Francisco', area:'sanfrancisco', streetX:178, exitX:260, color:'#f2cb78', platformEdge:.836,
     arrival:'San Francisco · Plaza a la izquierda, Bulevar 24 de Mayo al otro lado del andén.' },
-  alameda:{ name:'La Alameda', area:'alameda', streetX:137, exitX:220, color:'#87dfc7' },
-  ejido:{ name:'El Ejido', area:'ejido', streetX:132, exitX:216, color:'#9acaff',
+  alameda:{ name:'La Alameda', area:'alameda', streetX:137, exitX:220, color:'#87dfc7', platformEdge:.815 },
+  ejido:{ name:'El Ejido', area:'ejido', streetX:132, exitX:216, color:'#9acaff', platformEdge:.831,
     arrival:'El Ejido · Sal y sigue las flechas a la Asamblea.' },
-  carolina:{ name:'La Carolina', area:'carolina', streetX:135, exitX:218, color:'#a7e39b' },
-  usfq:{ name:'USFQ · Cumbayá', area:'usfq', streetX:127, exitX:211, color:'#ffc0ca', fictional:true },
+  carolina:{ name:'La Carolina', area:'carolina', streetX:135, exitX:218, color:'#a7e39b', platformEdge:.828 },
+  usfq:{ name:'USFQ · Cumbayá', area:'usfq', streetX:127, exitX:211, color:'#ffc0ca', fictional:true, platformEdge:.830 },
 };
 const metroPaving = ['#212735','#3a4355','#424f61','#4b5869','#586577','#8593a4'];
 const metroStationRooms = Object.fromEntries(Object.entries(metroStops).map(([id,stop]) => [`metro-${id}`,{
-  ...quitoBase, city:stop.fictional?'Quito · Conexión ficticia':'Quito · Metro', name:`Estación ${stop.name}`, backdrop:'quito-estacion.webp',
-  music:'localForecastElevator', pavingLine:.835, paving:metroPaving, station:id, boarding:601,
-  doors:id==='sanfrancisco' ? [[91,stop.area,stop.exitX,132],[815,'pasaje-24',198,132]] :
+  ...quitoBase, city:stop.fictional?'Quito · Conexión ficticia':'Quito · Metro', name:`Estación ${stop.name}`, backdrop:`quito-anden-${id}.webp`,
+  music:'localForecastElevator', pavingLine:stop.platformEdge, paving:metroPaving, station:id, boarding:601,
+  doors:id==='sanfrancisco' ? [[91,stop.area,stop.exitX,132],[861,'pasaje-24',198,132]] :
     [[91,stop.area,stop.exitX,132]],
 }]));
 const quitoRooms = {
@@ -1191,7 +1191,7 @@ function boardQuitoMetro(to) {
   const stops = Object.keys(metroStops);
   const direction = metroStops[from].fictional || metroStops[to].fictional ? 'RUTA FICTICIA' :
     stops.indexOf(to)>stops.indexOf(from) ? 'HACIA EL NORTE' : 'HACIA EL SUR';
-  const trip = { to, direction, duration:4.8 };
+  const trip = { from, to, direction, duration:4.8 };
   const score = state.score;
   $('quito-metro-dialog').close();
   startMatch(score,null,null,{room:'tren',x:386,points:[],target:null,trip});
@@ -2736,14 +2736,18 @@ function stageAmbienceTime() {
 }
 
 function drawRoomPlane(room,ground,x=0,night=false,animate=true) {
-  const { end,pavingLine,preserveSky } = state.stage;
+  const { end,pavingLine,preserveSky,station } = state.stage;
   const width = end+100;
   const seam = FLOOR-17;
   const cut = Math.round(room.naturalHeight*pavingLine);
   const time = animate ? stageAmbienceTime() : 0;
-  const metroView = state.stage.station ? roomBackdrops.get(quitoRooms.tren) :
-    state.quito?.trip ? roomBackdrops.get(quitoRooms['pasaje-24']) : undefined;
-  const options = { night,plane:ground?'floor':'back',trip:state.quito?.trip?.duration,metroView };
+  const trip = state.quito?.trip;
+  const stop = trip && (state.clock<trip.duration/2 ? trip.from : trip.to);
+  const metroView = station ? roomBackdrops.get(quitoRooms.tren) :
+    stop ? roomBackdrops.get(quitoRooms[`metro-${stop}`]) : undefined;
+  const options = { night,plane:ground?'floor':'back',trip:trip?.duration,metroView,still:motionReduced };
+  ctx.save();
+  if (station && night) ctx.filter = 'brightness(.81) saturate(.9)';
   if (ground) {
     const depth = Math.min(room.naturalHeight-cut,Math.round((H-seam)*room.naturalWidth/width));
     sceneAmbience.draw(ctx,room,0,cut,room.naturalWidth,depth,x,seam,width,H-seam,time,options);
@@ -2751,6 +2755,7 @@ function drawRoomPlane(room,ground,x=0,night=false,animate=true) {
     const top = preserveSky ? 0 : Math.max(0,cut-Math.round(seam*room.naturalWidth/width));
     sceneAmbience.draw(ctx,room,0,top,room.naturalWidth,cut-top,x,0,width,seam,time,options);
   }
+  ctx.restore();
 }
 
 function drawRoomLayer(base,ground,x=0) {
@@ -2760,7 +2765,7 @@ function drawRoomLayer(base,ground,x=0) {
   const night = state.quito ? quitoNight() : state.storyIndex>=3;
   drawRoomPlane(room,ground,x,night);
   const lighting = state.quito?.lightChange;
-  if (lighting && lighting.from!==room && state.clock-lighting.at<roomLightTime) {
+  if (lighting && (lighting.from!==room || state.stage.station) && state.clock-lighting.at<roomLightTime) {
     ctx.save();
     ctx.globalAlpha *= 1-(state.clock-lighting.at)/roomLightTime;
     drawRoomPlane(lighting.from,ground,x,!night);
