@@ -6,6 +6,10 @@ const quitoFinaleFadeAt = 53.85;
 const finaleFrameWidth = 160;
 const finaleFrameHeight = 176;
 const finaleGround = 169;
+const finaleCreatorLines = [
+  { title:'Llegaste muy lejos', text:'Recorriste Quito, llenaste el pasaporte y volviste a La Ronda para la última noche. Me alegra que hayas llegado hasta aquí.' },
+  { title:'Gracias por jugar', text:'Gracias por recorrer este Quito conmigo. Ya hicieron espacio para ti en la pista. Esta última canción es para ti.' },
+];
 const finaleArtIds = [0,1,2,3,8,9,10,11,...Array.from({length:23},(_,i)=>i+23)];
 const finaleAtlasRows = new Map(finaleArtIds.map((art,i)=>[art,i]));
 const finaleAngles = {
@@ -35,9 +39,9 @@ const finaleShots = [
   { at:53,angle:'front',zoom:1.27,pan:0 },
 ];
 const finaleDancePhrases = [
-  [0,1,2,3,2,1,0,3,4,1,6,3,5,3,7,3],
-  [3,2,1,0,3,0,1,2,5,1,4,3,6,2,7,3],
-  [5,3,4,1,5,3,6,1,7,3,2,1,4,3,6,3],
+  [0,1,2,3,4,2,5,6,0,1,7,8,4,3,9,2],
+  [5,1,2,3,0,6,5,2,7,4,8,9,10,3,11,2],
+  [0,4,1,3,7,6,5,2,9,8,10,4,5,6,11,2],
 ];
 const finaleGlow = ['#57dbe9','#f5a888','#e57abd','#a58bfa','#ffdc95'];
 let quitoFinaleReady = false;
@@ -84,7 +88,7 @@ function buildFinaleCast(hero) {
 function prepareFinaleAssets() {
   if (!quitoFinaleAssets) {
     const rooms = Object.fromEntries(Object.entries(finaleAngles).map(([key,angle])=>[key,loadImage(angle.file)]));
-    const atlas = loadImage('quito-candela-baile.webp');
+    const atlas = loadImage('quito-candela-baile-elenco.webp');
     quitoFinaleAssets = Promise.all([atlas,...Object.values(rooms)].map(image=>image.decode()))
       .then(()=>({rooms,atlas})).catch(error=>{quitoFinaleAssets=null;throw error;});
   }
@@ -94,24 +98,36 @@ function prepareFinaleAssets() {
 function openQuitoFinale() {
   if (!canWaitInQuito() || state.quito.room!==quitoFinaleRoom || !quitoFinaleReady) return;
   if (!quitoNight()) { waitInQuito(); return; }
-  const scene = { mode:'loading',time:0,dancers:buildFinaleCast(state.character.art),shot:0 };
+  const scene = { mode:'dialogue',line:0,time:0,dancers:buildFinaleCast(state.character.art),shot:0 };
   quitoFinale = scene;
   clearInput();
   showScreen('finale',false);
   showFinaleControls();
+  $('finale-resume').focus({preventScroll:true});
+  loadQuitoFinaleArt(scene);
+}
+
+function loadQuitoFinaleArt(scene) {
   prepareFinaleAssets().then(art=>{
     if (quitoFinale!==scene) return;
     scene.art=art;
-    scene.mode='play';
-    showFinaleControls();
-    drawQuitoFinale();
-    syncMusic(true);
-    $('quito-finale').focus({preventScroll:true});
+    if (scene.mode==='loading') startQuitoFinaleDance();
   }).catch(()=>{
     if (quitoFinale!==scene) return;
-    scene.mode='error';
-    showFinaleControls();
+    if (scene.mode==='loading') {
+      scene.mode='error';
+      showFinaleControls();
+      $('finale-resume').focus({preventScroll:true});
+    } else scene.assetError=true;
   });
+}
+
+function startQuitoFinaleDance() {
+  quitoFinale.mode='play';
+  showFinaleControls();
+  drawQuitoFinale();
+  syncMusic(true);
+  $('quito-finale').focus({preventScroll:true});
 }
 
 function closeQuitoFinale(toTitle=false) {
@@ -126,7 +142,25 @@ function closeQuitoFinale(toTitle=false) {
 
 function playOrPauseFinale() {
   if (!quitoFinale) return;
-  if (quitoFinale.mode==='error') { openQuitoFinale(); return; }
+  if (quitoFinale.mode==='dialogue') {
+    if (quitoFinale.line<finaleCreatorLines.length-1) {
+      quitoFinale.line++;
+      showFinaleControls();
+    } else if (quitoFinale.art) startQuitoFinaleDance();
+    else {
+      quitoFinale.mode=quitoFinale.assetError?'error':'loading';
+      showFinaleControls();
+      $('finale-heading').focus({preventScroll:true});
+    }
+    return;
+  }
+  if (quitoFinale.mode==='error') {
+    quitoFinale.mode='loading';
+    showFinaleControls();
+    $('finale-heading').focus({preventScroll:true});
+    loadQuitoFinaleArt(quitoFinale);
+    return;
+  }
   if (!['pause','play'].includes(quitoFinale.mode)) return;
   quitoFinale.mode = quitoFinale.mode==='play' ? 'pause' : 'play';
   showFinaleControls();
@@ -135,18 +169,21 @@ function playOrPauseFinale() {
 }
 
 function showFinaleControls() {
-  const {mode,time}=quitoFinale;
+  const {mode,line,time}=quitoFinale;
   const locked=mode==='loading', error=mode==='error', done=mode==='finished', playing=mode==='play';
+  const dialogue=mode==='dialogue'?finaleCreatorLines[line]:null;
+  $('quito-finale').dataset.mode=mode;
   $('finale-overlay').hidden=playing;
   $('finale-pause').hidden=!playing;
   $('finale-opening').hidden=!playing || time>=2;
   $('finale-timeline').hidden=!playing;
   $('finale-timeline').max=quitoFinaleDuration;
   $('finale-timeline').value=time;
-  $('finale-heading').textContent=done?'FIN':locked?'PREPARANDO LA PISTA':error?'FALTA CARGAR EL ARTE':'PAUSA';
-  $('finale-caption').textContent=done?'Por Sebas B. con Codex':locked?'Candela de La Ronda':error?'Puedes volver a intentar la carga.':'Última noche en La Ronda';
+  $('finale-kicker').textContent=dialogue?'SEBAS B. · CREADOR':'QUITO A PIE';
+  $('finale-heading').textContent=dialogue?.title ?? (done?'FIN':locked?'PREPARANDO LA PISTA':error?'FALTA CARGAR EL ARTE':'PAUSA');
+  $('finale-caption').textContent=dialogue?.text ?? (done?'Por Sebas B. con Codex':locked?'Candela de La Ronda':error?'Puedes volver a intentar la carga.':'Última noche en La Ronda');
   $('finale-resume').hidden=done||locked;
-  $('finale-resume').textContent=error?'REINTENTAR':'CONTINUAR';
+  $('finale-resume').textContent=dialogue?(line===finaleCreatorLines.length-1?'EMPEZAR EL BAILE':'SIGUIENTE'):error?'REINTENTAR':'CONTINUAR';
   $('finale-title').hidden=!done;
 }
 
@@ -240,9 +277,9 @@ function drawFinaleLights(paint,angle,time,detail) {
 function positionFinaleDancer(dancer,angle,time,high) {
   const beat=Math.max(0,(time-.02)*2);
   const offset=dancer.lead?0:(dancer.index%4)*.14;
-  const phrase=finaleDancePhrases[Math.floor((beat+offset)/8)%finaleDancePhrases.length];
+  const phrase=finaleDancePhrases[(Math.floor((beat+offset)/8)+(dancer.lead?0:dancer.index%3))%finaleDancePhrases.length];
   const step=Math.floor((beat+offset)*2)%phrase.length;
-  const frame=time>=54.5?7:phrase[step];
+  const frame=time>=54.5?11:phrase[step];
   const wave=Math.sin((beat+offset)*Math.PI*.5);
   const sway=motionReduced?0:wave*(dancer.lead?.021:.012);
   const crescent=dancer.lead||motionReduced?0:Math.min(clamp((time-25.5)/3,0,1),clamp((49-time)/3,0,1));
@@ -255,7 +292,7 @@ function positionFinaleDancer(dancer,angle,time,high) {
     ? (Math.floor(beat/8)%2===0?1:-1)
     : (dancer.u>.5?-1:1);
   const height=(high ? .80 : 1)*scale;
-  const lift=motionReduced?0:((frame===7||frame===6)?3:1)*Math.max(0,Math.sin((beat+offset)*Math.PI))*scale*5;
+  const lift=motionReduced?0:(frame===10?2.4:1)*Math.max(0,Math.sin((beat+offset)*Math.PI))*scale*5;
   return { x:Math.round(x),y:Math.round(y),scale,height,face,lift:Math.round(lift),frame,row:finaleAtlasRows.get(dancer.art) };
 }
 
