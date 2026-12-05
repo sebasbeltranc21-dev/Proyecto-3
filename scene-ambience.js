@@ -5,7 +5,9 @@ const sceneAmbience = (() => {
   // follow the same crop and camera as the scenery, even when the floor splits it.
   const profiles = new Map();
   function register(files, effects) {
-    for (const file of files.split(' ')) profiles.set(file, effects);
+    const plants = effects.plants ?? effects.leaves?.map(([x,y,w,h])=>[x,y,w,Math.round(h*.62),'tree']);
+    const profile = { ...effects, wind:[...(effects.cloth ?? []),...(plants ?? [])] };
+    for (const file of files.split(' ')) profiles.set(file, profile);
   }
   const warm = '#ffbb64';
   const gold = '#ffe09a';
@@ -14,13 +16,25 @@ const sceneAmbience = (() => {
   const green = '#bcd477';
   const petal = '#f4adcd';
   const smoke = '#917698';
+  const palaceFlag = [
+    [555,34],[565,39],[575,43],[585,49],[594,56],[601,71],[610,75],[619,80],[624,88],[626,99],
+    [638,108],[636,126],[633,139],[634,167],[637,185],[636,197],[630,191],[621,181],[613,177],
+    [603,176],[594,160],[582,153],[574,150],[567,146],[555,148],
+  ];
+  const patioFlag = [
+    [506,9],[515,9],[524,11],[534,19],[543,24],[552,28],[557,33],[562,47],[568,48],[577,55],
+    [581,68],[579,132],[572,125],[562,123],[554,109],[542,105],[532,96],[522,92],[507,92],
+  ];
 
   register('title-plaza', {
     sky:[260,60,620,340], lights:[[54,373,48,934],[948,381,49,935]],
     leaves:[[0,42,183,600,petal],[876,181,124,665,petal]], mist:[[240,680,600,79,'#9291d5']],
   });
   register('panorama-0', {
-    sky:[310,10,470,110], cloth:[[517,15,34,170]],
+    sky:[310,10,470,110],
+    cloth:[[519,10,34,208,'flag',[[519,12],[528,28],[536,48],[544,65],[549,84],[550,121],
+      [549,216],[542,200],[537,189],[529,177],[521,170],[519,163]]]],
+    plants:[[2,10,146,284,'tree'],[845,21,141,325,'tree'],[76,439,88,247,'flower'],[780,470,93,231,'flower']],
     lights:[[160,424,24,962],[274,710,22,958],[472,738,32,966],[622,728,28,967],[924,484,28,966]],
     leaves:[[6,145,124,670,petal],[808,355,83,430,petal]],
   });
@@ -30,7 +44,7 @@ const sceneAmbience = (() => {
     leaves:[[3,320,145,520,green],[778,638,159,290,green]],
   });
   register('panorama-2', {
-    sky:[46,18,855,54], cloth:[[354,460,20,100],[651,459,20,106],[715,481,20,96]],
+    sky:[46,18,855,54], cloth:[[354,460,20,100,'flag'],[651,459,20,106,'flag'],[715,481,20,96,'flag']],
     lights:[[112,560,24],[206,513,28],[355,566,21],[656,555,24],[840,558,27]],
     leaves:[[2,295,131,530,green],[848,295,146,544,green]],
   });
@@ -72,10 +86,18 @@ const sceneAmbience = (() => {
     mist:[[360,535,430,77,'#9986ba']],
   });
 
-  register('duel-carondelet quito-luz-plaza-dia', {
-    sky:[200,10,594,140], cloth:[[553,47,87,179]],
+  register('duel-carondelet', {
+    sky:[216,7,306,103],
+    cloth:[[555,30,86,173,'flag',palaceFlag]],
     lights:[[59,551,26,891],[258,460,22],[378,477,23],[579,482,23],[690,480,25],[812,483,24],[976,576,24,903]],
     leaves:[[150,126,53,416,green],[900,140,100,389,green]],
+    plants:[[144,92,98,190,'tree'],[78,222,67,122,'tree'],[952,65,48,225,'tree'],
+      [174,527,46,55,'flower'],[335,524,43,53,'flower'],[601,525,44,50,'flower'],
+      [0,826,89,103,'flower'],[908,855,92,76,'flower']],
+  });
+  register('quito-luz-plaza-dia', {
+    ...profiles.get('duel-carondelet'),
+    cloth:[[555,32,86,173,'flag',palaceFlag.map(([x,y])=>[x,y+3])]],
   });
   register('historia-carondelet', {
     ...profiles.get('duel-carondelet'),
@@ -88,59 +110,68 @@ const sceneAmbience = (() => {
     smoke:[[46,602,222,25],[937,553,193,26]],
   });
   register('duel-banquetes', {
-    cloth:[[40,225,135,454],[367,227,154,452],[646,226,140,447]],
+    cloth:[[40,225,135,454,'curtain'],[367,227,154,452,'curtain'],[646,226,140,447,'curtain']],
     lights:[[470,174,55,874],[237,409,22,921],[602,405,26,900],[820,425,24,934]],
   });
   register('duel-salon-amarillo quito-luz-salon-noche', {
     lights:[[139,76,44,927],[496,91,57,922],[850,70,32,914],[415,473,25,962],[747,455,25,958]],
   });
   register('historia-pleno', {
-    cloth:[[484,151,61,271]], lights:[[126,28,35,887],[318,110,28,963],[625,112,30,962],[857,26,42,895]],
+    cloth:[[484,151,61,271,'flag']], lights:[[126,28,35,887],[318,110,28,963],[625,112,30,962],[857,26,42,895]],
     beacons:[[288,522],[525,525],[611,510]],
   });
   register('historia-galeria quito-asamblea-transito-dia', {
     lights:[[42,367,25,931],[287,372,22,880],[445,329,20,925],[569,338,21,971],[768,328,20,920],[971,370,23,939]],
-    cloth:[[315,389,32,267]],
+    cloth:[[315,389,32,267,'flag']],
   });
   register('historia-mejia quito-asamblea-mejia-dia quito-asamblea-mejia-noche', {
     lights:[[137,44,47,851],[311,113,41,910],[432,56,38,894],[569,45,45,910],[776,50,46,930],[925,59,33,935]],
-    cloth:[[831,420,30,162]],
+    cloth:[[831,420,30,162,'flag']],
   });
   register('historia-ronda quito-ronda-dia', {
     sky:[541,18,255,370], leaves:[[99,219,157,370,petal],[801,228,167,400,petal]],
+    plants:[[59,185,88,96,'flower'],[227,210,70,93,'flower'],[368,246,63,91,'flower'],
+      [446,275,63,86,'flower'],[396,612,81,80,'flower'],[816,251,69,104,'flower'],[920,205,74,108,'flower']],
     lights:[[54,402,42,921],[348,423,40,926],[580,578,24,898],[815,485,46,916]],
   });
   register('historia-garcia-moreno quito-luz-garcia-dia', {
-    sky:[26,15,270,234], cloth:[[73,562,24,184],[229,585,20,147],[469,339,54,260],[954,337,32,255]],
+    sky:[26,15,270,234],
+    cloth:[[73,577,26,154,'banner'],[242,630,15,98,'banner'],[465,331,37,264,'banner'],[947,331,38,265,'banner']],
+    plants:[[11,453,55,67,'flower'],[117,507,42,64,'flower'],[229,572,35,44,'flower']],
     lights:[[27,510,34,893],[520,530,21],[726,464,23]], mist:[[12,296,268,73,'#aca8da']],
   });
   register('quito-oficina quito-luz-office-noche', {
-    cloth:[[858,242,76,425]], lights:[[212,284,40,859],[434,478,37,914],[950,277,37,891]],
+    cloth:[[858,242,76,425,'flag']], lights:[[212,284,40,859],[434,478,37,914],[950,277,37,891]],
     dust:[302,286,498,522],
+    plants:[[174,442,79,183,'tree'],[944,416,56,183,'flower']],
   });
   register('quito-gabinete quito-luz-gabinete-noche', {
-    cloth:[[247,142,177,650],[712,150,173,638]], lights:[[461,412,29,877],[698,423,27,928],[964,418,26,936]],
+    cloth:[[247,142,177,650,'curtain'],[712,150,173,638,'curtain']], lights:[[461,412,29,877],[698,423,27,928],[964,418,26,936]],
     dust:[340,315,479,475],
   });
   register('quito-patio quito-luz-patio-dia', {
-    cloth:[[502,6,74,125]], lights:[[268,381,22],[505,382,27,941],[726,383,21],[948,639,24,928]],
+    cloth:[[506,6,77,130,'flag',patioFlag]],
+    lights:[[268,381,22],[505,382,27,941],[726,383,21],[948,639,24,928]],
     falls:[[504,624,17,87]], water:[[[447,772],[550,772],[564,818],[433,818]]],
     leaves:[[26,639,112,212,petal],[844,620,120,222,petal]], sky:[370,0,448,130],
+    plants:[[37,684,107,158,'flower'],[853,679,112,161,'flower'],[287,659,64,126,'tree'],[655,657,65,131,'tree']],
   });
   register('quito-sanfrancisco quito-san-francisco-dia', {
     sky:[22,15,381,268], lights:[[56,609,26,897],[273,607,25,905],[481,599,25,909],[794,597,21,888],[974,655,21,926]],
     leaves:[[178,699,125,148,petal],[746,681,126,150,petal]],
   });
   register('quito-cuenca quito-luz-cuenca-dia quito-luz-cuenca-noche', {
-    cloth:[[418,405,236,102]], lights:[[123,213,23],[335,569,48,933],[741,582,44,930],[940,575,25]],
+    cloth:[[418,405,236,102,'awning']], lights:[[123,213,23],[335,569,48,933],[741,582,44,930],[940,575,25]],
     leaves:[[50,256,127,233,green],[734,652,61,134,green]],
   });
   register('quito-alabado-dia quito-alabado-noche', {
     leaves:[[190,467,118,330,green],[772,517,113,292,green]], lights:[[214,434,24],[420,586,24,929],[580,585,24,920],[731,580,23,923],[981,593,22]],
+    plants:[[170,405,153,249,'tree'],[749,464,151,204,'tree'],[214,699,119,127,'flower'],[778,707,105,111,'flower']],
   });
   register('quito-santa-clara-dia quito-santa-clara-noche', {
     sky:[104,27,472,183], lights:[[239,531,25,943],[843,530,28,937]],
     leaves:[[100,705,95,146,petal],[723,716,114,153,petal]],
+    plants:[[80,676,79,98,'flower'],[322,676,80,99,'flower'],[700,688,94,91,'flower'],[863,676,61,99,'flower']],
   });
   register('quito-bulevar-dia quito-bulevar-noche', {
     sky:[42,6,605,148], lights:[[375,540,28,919],[743,544,21,916],[948,580,22,928]],
@@ -155,22 +186,25 @@ const sceneAmbience = (() => {
   register('quito-pasaje-ronda quito-luz-pasaje-dia', {
     sky:[485,4,482,122], lights:[[423,568,34,944],[639,572,37,953],[122,222,22]],
     leaves:[[374,246,287,450,petal],[73,260,135,274,petal]],
+    plants:[[32,238,169,155,'flower'],[219,242,135,142,'flower'],[355,194,315,252,'flower'],[381,423,70,285,'flower'],[687,308,161,128,'flower']],
   });
   register('quito-cafe quito-luz-cafe-dia quito-luz-cafe-noche', {
     lights:[[419,201,29],[662,205,31],[894,200,29],[622,432,34,913]],
     steam:[[629,487,49],[818,517,34]], leaves:[[27,63,158,451,petal],[678,185,139,360,green]],
+    plants:[[1,2,214,267,'flower'],[286,170,132,297,'tree'],[730,169,120,246,'tree'],[907,52,93,274,'tree']],
   });
   register('quito-mercado quito-luz-mercado-noche', {
-    cloth:[[211,406,207,125],[450,399,255,137],[739,403,242,129]],
+    cloth:[[211,406,207,125,'awning'],[450,399,255,137,'awning'],[739,403,242,129,'awning']],
     lights:[[192,234,29,910],[583,235,33,946],[921,234,31,935]], dust:[256,386,628,395],
   });
   register('quito-taller quito-luz-taller-noche', {
-    cloth:[[755,371,30,213],[843,372,31,215],[935,372,31,216]],
+    cloth:[[755,371,30,213,'bag'],[843,372,31,215,'bag'],[935,372,31,216,'bag']],
     lights:[[352,146,42,916],[607,149,44,922],[900,150,42,916]], dust:[231,309,743,397],
   });
   register('quito-espejo quito-luz-espejo-dia quito-luz-espejo-noche', {
     sky:[357,5,624,152], lights:[[508,408,37,912],[266,591,31,930],[777,590,33,921],[917,591,26,932]],
     leaves:[[81,278,212,302,petal],[729,385,180,208,petal]],
+    plants:[[52,263,139,136,'flower'],[222,285,100,126,'flower'],[725,358,125,105,'flower'],[866,376,116,100,'flower']],
   });
   register('quito-teatro quito-luz-teatro-dia quito-luz-teatro-noche', {
     sky:[15,4,943,130], lights:[[298,469,47,940],[408,435,49,961],[498,443,50,926],[598,444,46,946],[702,467,47,959]],
@@ -178,6 +212,7 @@ const sceneAmbience = (() => {
   register('quito-san-blas quito-luz-sanblas-dia quito-luz-sanblas-noche', {
     sky:[0,4,962,120], lights:[[203,496,26,922],[482,551,29,901],[624,626,48,912],[786,559,28,933]],
     leaves:[[66,489,136,263,petal]],
+    plants:[[4,432,181,197,'flower'],[459,660,74,112,'flower'],[753,660,86,114,'flower']],
   });
   register('quito-basilica-dia quito-basilica-noche', {
     sky:[16,17,324,328], lights:[[224,690,27,927],[466,679,25,951],[596,694,27,950],[861,682,23,929]],
@@ -188,7 +223,7 @@ const sceneAmbience = (() => {
   });
   register('quito-artesania quito-luz-artesania-noche', {
     lights:[[288,174,33,928],[584,171,34,946],[897,172,39,958]],
-    cloth:[[448,348,148,233],[628,293,46,302]], dust:[267,320,618,463],
+    cloth:[[448,348,148,233,'hanging'],[628,293,46,302,'hanging']], dust:[267,320,618,463],
   });
   register('quito-alameda quito-luz-alameda-dia quito-luz-alameda-noche', {
     leaves:[[6,73,201,687,green],[403,219,139,490,green],[779,287,216,465,petal]],
@@ -218,13 +253,15 @@ const sceneAmbience = (() => {
     lights:[[141,444,34,943],[270,622,24],[655,488,21,911],[870,690,23,932]],
   });
   register('quito-asamblea-plaza-dia quito-asamblea-plaza-noche', {
-    sky:[173,4,711,140], cloth:[[87,214,64,251],[417,538,21,93],[519,556,21,82],[591,544,22,92]],
+    sky:[173,4,711,140], cloth:[
+      [90,191,56,279,'flag',[[91,198],[103,235],[112,269],[124,300],[140,329],[144,381],[138,403],[139,463],[123,425],[106,397],[91,363]]],
+      [417,538,21,93,'flag'],[519,556,21,82,'flag'],[591,544,22,92,'flag']],
     lights:[[160,746,35,928],[407,719,24,913],[523,720,28,908],[751,759,26,925],[857,746,32,918]],
     leaves:[[7,46,118,347,green],[874,41,125,576,petal]],
   });
   register('quito-asamblea-vestibulo', {
     lights:[[37,469,24,899],[335,455,26,931],[520,417,27,934],[680,471,28,931],[974,463,26,919]],
-    cloth:[[365,454,31,196]], dust:[208,357,533,429],
+    cloth:[[365,454,31,196,'flag']], dust:[208,357,533,429],
   });
   register('quito-asamblea-archivo', {
     lights:[[58,474,24,937],[249,470,28,929],[422,659,37,952],[562,650,38,914],[662,656,38,920],[945,469,27,919]],
@@ -233,6 +270,8 @@ const sceneAmbience = (() => {
   register('quito-carolina quito-luz-carolina-noche', {
     water:[[[269,632],[739,622],[956,651],[962,709],[279,749],[171,731]]],
     leaves:[[12,22,188,648,green],[866,21,132,647,petal]],
+    plants:[[6,5,304,235,'tree'],[807,8,193,241,'tree'],[205,376,143,235,'tree'],
+      [319,379,168,215,'tree'],[240,631,121,100,'flower'],[689,663,174,84,'flower']],
     lights:[[144,610,37,911],[441,636,22,910],[688,638,24,930],[913,641,30,928]],
   });
   register('quito-jardin quito-luz-jardin-noche', {
@@ -249,6 +288,8 @@ const sceneAmbience = (() => {
   });
   register('quito-usfq-cuadrangulo quito-cuadrangulo-noche', {
     sky:[190,5,685,222], leaves:[[8,41,163,569,green],[420,480,204,295,green],[749,464,242,333,green]],
+    plants:[[6,3,333,193,'tree'],[337,443,117,177,'tree'],[586,424,126,187,'tree'],
+      [807,438,97,170,'tree'],[930,426,70,191,'tree'],[54,815,308,41,'tree'],[591,812,319,47,'tree']],
     lights:[[242,443,22,908],[420,507,23,922],[641,505,22,944],[907,477,25,933]],
   });
   register('quito-estacion quito-luz-estacion-noche', {
@@ -311,18 +352,6 @@ const sceneAmbience = (() => {
       const warmth = (.026+visibleTone(time,x)*.064)*(night===false && color===warm?.46:1);
       if (plane!=='floor') glow(ctx,x,y,r,warmth,color,base);
       if (reflect && plane!=='back') reflection(ctx,x,reflect,r,time,color,base*(night===false?.55:1));
-    }
-  }
-
-  function drawCloth(ctx,img,boxes,time,base) {
-    ctx.globalAlpha = base;
-    for (const [x,y,w,h] of boxes) {
-      for (let i=1;i<8;i++) {
-        const depth = i/8;
-        const bend = Math.round(Math.sin(time*2.8+depth*5+x*.024)*depth*Math.min(5,w*.082));
-        const margin = Math.min(6,w*.21);
-        source(ctx,img,x+margin-bend,y+i*h/8,w-2*margin,h/8+.35,x+margin,y+i*h/8);
-      }
     }
   }
 
@@ -393,15 +422,15 @@ const sceneAmbience = (() => {
 
   function drawLeaves(ctx,areas,time,base,night) {
     for (const [x,y,w,h,color] of areas) {
-      for (let i=0;i<8;i++) {
-        const life = fraction(i*.291+time*(.18+(i%3)*.048)+x*.007);
-        const left = x+fraction(i*.729)*w+Math.sin(time*2+i*3)*17+life*32;
+      for (let i=0;i<5;i++) {
+        const life = fraction(i*.291+time*(.12+(i%3)*.034)+x*.007);
+        const left = x+fraction(i*.729)*w+sceneWind.windAt(time-i*.38,x)*17+life*36;
         const top = y+life*h;
-        const turn = Math.floor(time*5+i)%4;
-        ctx.globalAlpha = base*Math.sin(Math.PI*life)*(night ? .55 : .80);
-        px(ctx,left,top,turn%2?8:5,turn%2?3:5,color);
-        if (turn===1) px(ctx,left+2,top-2,3,3,'#fae7be');
-        if (turn===3) px(ctx,left+3,top+3,3,4,'#795840');
+        const roll = Math.cos(time*4.3+i*1.7);
+        const size = 3.3+Math.abs(roll)*3.9;
+        ctx.globalAlpha = base*Math.sin(Math.PI*life)*(night ? .54 : .73);
+        px(ctx,left-size/2,top,size,4+roll*1.25,roll>0?color:'#6f824e');
+        if (roll>.49) px(ctx,left,top-2,3,2,color);
       }
     }
   }
@@ -589,8 +618,6 @@ const sceneAmbience = (() => {
     const profile = profiles.get(file);
     if (!profile) return;
     const base = ctx.globalAlpha;
-    // Steps are timed like pixel animation and remain deterministic on redraw.
-    const tick = Math.floor(time*18)/18;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x,y,w,h);
@@ -598,23 +625,28 @@ const sceneAmbience = (() => {
     ctx.translate(x-sx*w/sw,y-sy*h/sh);
     ctx.scale(img.naturalWidth*w/sw/unit,img.naturalHeight*h/sh/unit);
     if (plane!=='floor') {
-      if (profile.station) drawStation(ctx,img,tick,base,metroView);
-      if (profile.railcar) drawRailcar(ctx,img,tick,trip,base,metroView);
-      if (profile.sky) drawSky(ctx,profile.sky,tick,base,night);
-      if (profile.cloth) drawCloth(ctx,img,profile.cloth,tick,base);
-      if (profile.water) drawWater(ctx,profile.water,tick,base);
-      if (profile.surf) drawSurface(ctx,profile.surf,tick,base);
-      if (profile.falls) drawFalls(ctx,profile.falls,tick,base);
-      if (profile.rain) drawRain(ctx,profile.rain,tick,base);
-      if (profile.mist) drawAir(ctx,profile.mist,tick,base);
-      if (profile.smoke) drawSmoke(ctx,profile.smoke,tick,base);
-      if (profile.steam) drawAir(ctx,profile.steam.map(([px,py,spread])=>[px-13,py-73,spread,65,silver]),tick,base*1.30);
-      if (profile.leaves) drawLeaves(ctx,profile.leaves,tick,base,night);
-      if (profile.dust) drawDust(ctx,profile.dust,tick,base);
-      if (profile.beacons) drawBeacons(ctx,profile.beacons,tick,base);
+      if (profile.station) drawStation(ctx,img,time,base,metroView);
+      if (profile.railcar) drawRailcar(ctx,img,time,trip,base,metroView);
+      if (profile.sky) drawSky(ctx,profile.sky,time,base,night);
+      if (profile.wind.length) {
+        const {a,d,e,f} = ctx.getTransform();
+        sceneWind.draw(ctx,img,profile.wind,time,base,{
+          left:-e/a, right:(ctx.canvas.width-e)/a, top:-f/d, bottom:(ctx.canvas.height-f)/d,
+        });
+      }
+      if (profile.water) drawWater(ctx,profile.water,time,base);
+      if (profile.surf) drawSurface(ctx,profile.surf,time,base);
+      if (profile.falls) drawFalls(ctx,profile.falls,time,base);
+      if (profile.rain) drawRain(ctx,profile.rain,time,base);
+      if (profile.mist) drawAir(ctx,profile.mist,time,base);
+      if (profile.smoke) drawSmoke(ctx,profile.smoke,time,base);
+      if (profile.steam) drawAir(ctx,profile.steam.map(([px,py,spread])=>[px-13,py-73,spread,65,silver]),time,base*1.30);
+      if (profile.leaves) drawLeaves(ctx,profile.leaves,time,base,night);
+      if (profile.dust) drawDust(ctx,profile.dust,time,base);
+      if (profile.beacons) drawBeacons(ctx,profile.beacons,time,base);
     }
-    if (profile.lights) drawLights(ctx,profile.lights,tick,base,night,plane);
-    if (profile.fire) drawFire(ctx,profile.fire,tick,base,plane);
+    if (profile.lights) drawLights(ctx,profile.lights,time,base,night,plane);
+    if (profile.fire) drawFire(ctx,profile.fire,time,base,plane);
     ctx.restore();
   }
 

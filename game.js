@@ -96,6 +96,7 @@ const rivalStyles = {
 };
 const furniture = { bench:0, table:1, crates:2, planter:3, bin:4, cabinet:5 };
 const { bench,table,crates,planter,bin,cabinet } = furniture;
+const planterLeafRows = [74,98,93,78,63,90,104,83];
 const stages = [
   { name: 'Carondelet', callout: 'Quito · Plaza Grande', city: 'Quito · Pichincha', tint: '#352a45', stone: '#827484', light: '#e8a474', end: 2220,
     paving: ['#302834','#594a54','#61515b','#66555a','#534652','#9e8071'],
@@ -2889,11 +2890,16 @@ function furnitureBounds(object) {
 
 function drawFurniture(object) {
   const { x,y,width,height } = furnitureBounds(object);
-  const sprite = furnitureSheets[state.stage.propSet ?? stageIndex];
+  const propSet = state.stage.propSet ?? stageIndex;
+  const sprite = furnitureSheets[propSet];
   drawContactShadow(x+width*.5,FLOOR,width*.91,Math.min(11,height*.14),.38);
   if (sprite.complete && sprite.naturalWidth) {
-    ctx.drawImage(sprite,(object.art%3)*256,Math.floor(object.art/3)*224,256,224,
-      Math.round(x),Math.round(y),Math.round(width),FLOOR-Math.round(y));
+    const sx = (object.art%3)*256;
+    const sy = Math.floor(object.art/3)*224;
+    const time = stageAmbienceTime();
+    const pixels = [Math.round(x),Math.round(y),Math.round(width),FLOOR-Math.round(y)];
+    if (object.art===planter && time) sceneWind.drawPlanter(ctx,sprite,sx,sy,...pixels,planterLeafRows[propSet],time,x*.002);
+    else ctx.drawImage(sprite,sx,sy,256,224,...pixels);
     return;
   }
   const wood = state.stage.stone;
@@ -3551,8 +3557,16 @@ function drawQuitoCampusDetails() {
     rect(at-10,base-8,4,9,'#d2815f');
     rect(at-13,base-11,26,4,'#bb6851');
     rect(at-12,base-17,24,6,'#3f633d');
-    rect(at-9,base-21,18,7,'#64854a');
-    for (const flower of [-8,0,7]) rect(at+flower,base-22+(flower===0?0:4),4,4,'#da706f');
+    const time = stageAmbienceTime();
+    const wind = time ? sceneWind.windAt(time,at) : 0;
+    rect(at-9+wind,base-21,18,7,'#64854a');
+    for (const flower of [-8,0,7]) {
+      const tip = at+flower+wind*(flower===0?3.9:2.5);
+      const y = base-24+(flower===0?0:4);
+      rect((at+flower+tip)/2,y+3,2,7,'#577143');
+      rect(tip,y,4,4,'#da706f');
+      rect(tip+1,y,2,2,'#ffa592');
+    }
   }
 }
 
@@ -3963,7 +3977,7 @@ function drawHero(now) {
 let titleAmbienceTick = -1;
 function drawTitleAmbience(now) {
   const art = titleAmbienceArt;
-  const tick = Math.floor(now*.018);
+  const tick = Math.floor(now*.060);
   if (!art?.complete || !art.naturalWidth || tick===titleAmbienceTick) return;
   const canvas = $('title-ambience');
   if (titleAmbienceTick<0) {
@@ -3974,7 +3988,7 @@ function drawTitleAmbience(now) {
   titleAmbienceTick = tick;
   const context = canvas.getContext('2d');
   context.imageSmoothingEnabled = false;
-  sceneAmbience.draw(context,art,0,0,art.naturalWidth,art.naturalHeight,0,0,canvas.width,canvas.height,tick/18);
+  sceneAmbience.draw(context,art,0,0,art.naturalWidth,art.naturalHeight,0,0,canvas.width,canvas.height,now/1000);
 }
 
 function setModePreviewPaused(paused) {
@@ -4048,17 +4062,17 @@ function drawModePreview(dt) {
   if (modePreviewTick<0 && ![plaza,...combatSheets,...characters.map(character=>motionSheets[character.art])]
     .every(image=>image.complete && image.naturalWidth)) return;
   if (!modePreviewPaused) modePreviewTime += dt;
-  const tick = Math.floor(modePreviewTime*35);
+  const tick = Math.floor(modePreviewTime*60);
   if (tick===modePreviewTick) return;
   modePreviewTick = tick;
   modeCtx.imageSmoothingEnabled = false;
   const cut = Math.round(plaza.naturalHeight*.795);
   const seam = compact ? 275 : 351;
-  const time = motionReduced ? 0 : tick/35;
+  const time = motionReduced ? 0 : modePreviewTime;
   sceneAmbience.draw(modeCtx,plaza,0,0,plaza.naturalWidth,cut,0,0,width,seam,time,{plane:'back'});
   sceneAmbience.draw(modeCtx,plaza,0,cut,plaza.naturalWidth,plaza.naturalHeight-cut,
     0,seam,width,modePreview.height-seam,time,{plane:'floor'});
-  for (let pair=0;pair<characters.length/2;pair++) drawModePair(pair,tick/35,compact);
+  for (let pair=0;pair<characters.length/2;pair++) drawModePair(pair,modePreviewTime,compact);
 }
 
 let last = 0;
