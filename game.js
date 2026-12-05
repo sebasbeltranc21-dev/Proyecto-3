@@ -905,17 +905,23 @@ const fullscreenRoot = document.documentElement;
 let viewportExpanded = false;
 let fullscreenPending = false;
 let fullscreenMessageTimer;
-let fullscreenKeyboardLocked = false;
+let fullscreenKeyboard;
+let fullscreenHandlesEscape = false;
+let fullscreenExitRequested = false;
 
 function fullscreenMode() {
-  return document.fullscreenElement===fullscreenRoot ? 'native' : viewportExpanded ? 'viewport' : '';
+  const element = document.fullscreenElement ?? document.webkitFullscreenElement;
+  return element===fullscreenRoot ? 'native' : viewportExpanded ? 'viewport' : '';
 }
 
 function refreshFullscreenControls() {
   const mode = fullscreenMode();
-  if (mode!=='native' && fullscreenKeyboardLocked) {
-    navigator.keyboard.unlock();
-    fullscreenKeyboardLocked = false;
+  const leftNative = mode!=='native' && fullscreenRoot.dataset.gameFullscreen==='native';
+  if (leftNative) {
+    fullscreenKeyboard?.unlock();
+    fullscreenKeyboard = undefined;
+    fullscreenHandlesEscape = false;
+    fullscreenMessage('');
   }
   if (mode) fullscreenRoot.dataset.gameFullscreen = mode;
   else delete fullscreenRoot.dataset.gameFullscreen;
@@ -925,6 +931,15 @@ function refreshFullscreenControls() {
       mode==='native' ? 'SALIR DE PANTALLA' : mode==='viewport' ? 'REDUCIR VISTA' : 'PANTALLA COMPLETA';
     button.title = mode==='native' ? 'Salir de pantalla completa (F)' :
       mode==='viewport' ? 'Reducir vista (F)' : 'Pantalla completa (F)';
+  }
+  const browserUsesEscape = mode==='native' && !fullscreenHandlesEscape;
+  $('pause-key').textContent = browserUsesEscape ? 'P' : 'ESC';
+  $('pause').setAttribute('aria-keyshortcuts',browserUsesEscape ? 'P' : 'Escape P');
+  $('controls-pause-escape').hidden = browserUsesEscape;
+  if (leftNative) {
+    const pauseOnExit = !fullscreenExitRequested;
+    fullscreenExitRequested = false;
+    if (pauseOnExit && !shownDialog() && ['playing','story-scene'].includes(state?.status)) pause();
   }
   if (state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
     canvas.focus({preventScroll:true});
@@ -939,37 +954,68 @@ function fullscreenMessage(message) {
   if (message) fullscreenMessageTimer = setTimeout(()=>{status.hidden = true;},3600);
 }
 
+async function enterNativeFullscreen() {
+  const request = fullscreenRoot.requestFullscreen ?? fullscreenRoot.webkitRequestFullscreen;
+  const enabled = document.fullscreenEnabled ?? document.webkitFullscreenEnabled;
+  if (!request || enabled===false) return false;
+
+  const keyboard = navigator.keyboard;
+  let browserLock = false;
+  try {
+    if (!fullscreenRoot.requestFullscreen) await request.call(fullscreenRoot);
+    else {
+      const options = {
+        navigationUI:'hide',
+        // Web IDL only reads this option when the browser recognizes it.
+        get keyboardLock() {
+          browserLock = !keyboard?.lock;
+          return browserLock ? 'browser' : 'none';
+        },
+      };
+      try { await request.call(fullscreenRoot,options); }
+      catch (error) {
+        if (error.name!=='NotSupportedError') throw error;
+        browserLock = false;
+        await request.call(fullscreenRoot,{navigationUI:'hide'});
+      }
+    }
+  } catch { return false; }
+
+  fullscreenHandlesEscape = browserLock;
+  if (fullscreenMode()==='native' && keyboard?.lock) {
+    try {
+      await keyboard.lock(['Escape']);
+      if (fullscreenMode()==='native') {
+        fullscreenKeyboard = keyboard;
+        fullscreenHandlesEscape = true;
+      } else keyboard.unlock();
+    } catch {}
+  }
+  if (fullscreenMode()==='native' && !fullscreenHandlesEscape) {
+    fullscreenMessage('Pulsa P para pausar. El navegador usa Esc para salir de pantalla completa.');
+  }
+  return true;
+}
+
 async function toggleGameFullscreen() {
   if (fullscreenPending) return;
   fullscreenPending = true;
   clearInput();
+  fullscreenMessage('');
   try {
     const mode = fullscreenMode();
     if (mode==='native') {
-      await document.exitFullscreen();
+      const exit = document.exitFullscreen ?? document.webkitExitFullscreen;
+      fullscreenExitRequested = true;
+      await exit.call(document);
     } else if (mode==='viewport') {
       viewportExpanded = false;
-      fullscreenMessage('');
-    } else {
-      // Native fullscreen is only used if the browser can give Escape to the
-      // game. Otherwise keep the expanded layout inside the browser viewport.
-      if (fullscreenRoot.requestFullscreen && document.fullscreenEnabled!==false && navigator.keyboard?.lock) {
-        try {
-          await fullscreenRoot.requestFullscreen();
-          await navigator.keyboard.lock(['Escape']);
-          if (fullscreenMode()==='native') {
-            fullscreenKeyboardLocked = true;
-            return;
-          }
-          navigator.keyboard.unlock();
-        } catch {
-          if (fullscreenMode()==='native') await document.exitFullscreen();
-        }
-      }
+    } else if (!(await enterNativeFullscreen())) {
       viewportExpanded = true;
       fullscreenMessage('Vista ampliada. El navegador mantiene sus barras.');
     }
   } catch {
+    fullscreenExitRequested = false;
     fullscreenMessage('El navegador no pudo cambiar la vista.');
   } finally {
     fullscreenPending = false;
@@ -4098,13 +4144,13 @@ function backFromRoster() {
 document.addEventListener('click', unlockSound, true);
 window.addEventListener('keydown', (event) => {
   if (event.code !== 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) unlockSound(event);
-  if (shownDialog()) return;
   const displayKey = event.code==='KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey;
   if (displayKey) {
     event.preventDefault();
     if (!event.repeat) toggleGameFullscreen();
     return;
   }
+  if (shownDialog()) return;
   if (!state) { menuKey(event); return; }
   if (state.status==='knockout') return;
   if (state.status==='quito-talk') {
@@ -4198,6 +4244,7 @@ $('pause').addEventListener('click',pause);
 $('title-fullscreen').addEventListener('click',toggleGameFullscreen);
 $('pause-fullscreen').addEventListener('click',toggleGameFullscreen);
 document.addEventListener('fullscreenchange',refreshFullscreenControls);
+document.addEventListener('webkitfullscreenchange',refreshFullscreenControls);
 $('rival-view').addEventListener('click',event => {
   if (state?.status!=='playing') return;
   rivalVisionEnabled = !rivalVisionEnabled;
