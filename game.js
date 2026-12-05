@@ -615,6 +615,7 @@ const quitoLighting = Object.fromEntries(Object.entries(quitoLightFiles).map(([r
   Object.fromEntries(Object.entries(phases).map(([phase,file])=>[phase,loadImage(file)]))]));
 const campusStatueArt = loadImage('quito-usfq-estatua.webp');
 const quitoSealAtlas = loadImage('quito-sellos.webp');
+const quitoBakerySeal = loadImage('quito-hornada-sello.webp');
 const quitoOfficeArt = Object.fromEntries(Object.entries(quitoOfficeFiles).map(([key,prop])=>[key,loadImage(prop.file)]));
 const quitoSignArt = Object.fromEntries([...Object.keys(quitoBoardLayouts),'piso','estacion']
   .map(style=>[style,loadImage(`quito-senal-${style}.webp`)]));
@@ -751,7 +752,7 @@ function updateMusicMix(dt) {
 }
 
 function syncMusic(restart = false) {
-  const [file, name, style] = currentScreen === 'match' ?
+  const [file, name, style] = ['match','bakery'].includes(currentScreen) ?
     (state.mode === 'duel' ? soundtrack.duel : state.mode === 'story' ? storyMusic() :
       state.quito ? soundtrack[quitoSerenade() ? 'barranco' : (state.quito.record ?? state.stage.music)] : campaignMusic[stageIndex]) : soundtrack.title;
   $('track-name').textContent = name;
@@ -812,7 +813,7 @@ function tone(kind) {
       pick: [392,523], jump: [262,392], dash: [310,175], swing: [218,165], hit: [340,217], heavy: [205,112,73],
       point: [659,988], loss: [330,247,131], win: [392,523,659,784], special: [440,660,880,1175],
       alert: [261,196,261], blast: [164,102,61], heal: [523,659,784,1047],
-      phase: [233,349,466],
+      phase: [233,349,466], 'bakery-ready': [784,1047],
     }[kind];
     notes.forEach((note, index) => {
       const oscillator = audio.createOscillator();
@@ -944,9 +945,10 @@ function refreshFullscreenControls() {
   if (leftNative) {
     const pauseOnExit = !fullscreenExitRequested;
     fullscreenExitRequested = false;
-    if (pauseOnExit && !shownDialog() && ['playing','story-scene'].includes(state?.status)) pause();
+    if (pauseOnExit && currentScreen==='bakery' && bakeryGame?.mode==='play') toggleBakeryPause();
+    else if (pauseOnExit && currentScreen!=='bakery' && !shownDialog() && ['playing','story-scene'].includes(state?.status)) pause();
   }
-  if (state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
+  if (currentScreen==='match' && state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
     canvas.focus({preventScroll:true});
   }
 }
@@ -1067,6 +1069,7 @@ function showScreen(next, restartMusic = next==='match') {
   $('mode-screen').hidden = next!=='modes';
   $('character-screen').hidden = next!=='characters';
   $('arena').hidden = next!=='match';
+  $('bakery-screen').hidden = next!=='bakery';
   syncMusic(restartMusic);
 }
 
@@ -1243,7 +1246,9 @@ function talkQuito(id) {
       quitoProgress.errand==='delivered'?'¿Listo para el reto del mercado?':
       'Dejé un cajón sobre unas cajas al otro lado de la Plaza de San Francisco. Si me lo traes, te reto a un asalto.',
     dario:won?'Tienes buen juego de pies. Vuelve cuando quieras otro asalto.':'Aquí entrenamos con los guantes puestos. Esquiva mi embestida y aprovecha cuando baje la guardia. ¿Empezamos?',
-    elisa:won?'¡Qué reflejos! Si todavía te queda energía, hacemos la revancha.':'Llegaste justo cuando salió el pan. Mientras se enfría, ¿probamos quién tiene mejores reflejos?',
+    elisa:quitoProgress.games.includes('bakery')?
+      'El obrador sigue abierto. Puedes batir tu récord de la última hornada o quedarte para un asalto.':
+      '¿Me das una mano con los hornos? En el obrador tengo tres bandejas que sacar al punto. También puedo retarte a un asalto aquí.',
     tomas:won?'Buen pulso. Avísame si quieres otra ronda.':'Soy Tomás. Tallar madera enseña a medir la fuerza. ¿Te animas a un asalto aquí en la tienda?',
     clara:'En este gabinete preparamos las visitas al despacho. Si te gustan los retratos, cruza el patio y visita el Salón Amarillo.',
     benjamin:'Bienvenido al patio. Desde aquí puedes ir a tu oficina, al Gabinete Manuela Sáenz o al Salón Amarillo. La entrada de la izquierda vuelve a la plaza.',
@@ -1278,10 +1283,10 @@ function talkQuito(id) {
   $('story-skip').textContent = 'VOLVER';
   $('story-skip').hidden = !offers;
   const quest = guitarQuest[quitoProgress.guitar];
-  $('story-quest').hidden = quest.contact!==id;
-  $('story-quest').textContent = quest.contact===id ? quest.label : '';
+  $('story-quest').hidden = id!=='elisa' && quest.contact!==id;
+  $('story-quest').textContent = id==='elisa'?'IR AL OBRADOR':quest.contact===id?quest.label:'';
   $('story-dialogue').hidden = false;
-  $('story-next').focus({preventScroll:true});
+  $(id==='elisa'?'story-quest':'story-next').focus({preventScroll:true});
   tone('pick');
 }
 
@@ -4092,7 +4097,8 @@ function frame(now) {
   const dt = Math.min(.033,(now-last)/1000 || 0);
   last = now;
   updateMusicMix(dt);
-  if (!state) {
+  if (currentScreen==='bakery') updateQuitoBakery(dt);
+  else if (!state) {
     if (currentScreen==='title' && !document.hidden) drawTitleAmbience(now);
     if (currentScreen==='characters') drawHero(now);
     if (currentScreen==='modes' && !document.hidden) drawModePreview(dt);
@@ -4178,6 +4184,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (shownDialog()) return;
+  if (currentScreen==='bakery') { handleBakeryKey(event); return; }
   if (!state) { menuKey(event); return; }
   if (state.status==='knockout') return;
   if (state.status==='quito-talk') {
@@ -4224,7 +4231,10 @@ window.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !shownDialog() && ['playing','story-scene'].includes(state?.status)) overlay('paused');
+  if (currentScreen==='bakery') {
+    if (document.hidden && bakeryGame?.mode==='play') toggleBakeryPause();
+    syncMusic();
+  } else if (document.hidden && !shownDialog() && ['playing','story-scene'].includes(state?.status)) overlay('paused');
   else syncMusic();
 });
 
@@ -4250,10 +4260,16 @@ $('mode-preview-toggle').addEventListener('click',()=>setModePreviewPaused(!mode
 setModePreviewPaused(modePreviewPaused);
 $('story-next').addEventListener('click',()=>state?.status==='quito-talk'?closeQuitoTalk(true):advanceStoryScene());
 $('story-skip').addEventListener('click',()=>state?.status==='quito-talk'?closeQuitoTalk(false):advanceStoryScene(true));
-$('story-quest').addEventListener('click',beginGuitarTalk);
+$('story-quest').addEventListener('click',()=>{
+  if (state?.status==='quito-talk' && state.quito.talk.id==='elisa') {
+    closeQuitoTalk(false);
+    openQuitoBakery();
+  } else beginGuitarTalk();
+});
 $('quito-map').addEventListener('click',openQuitoMap);
 bindQuitoExpansion();
 bindQuitoAtlas();
+bindQuitoBakery();
 for (const id of Object.keys(metroStops)) $(`metro-to-${id}`).addEventListener('click',()=>boardQuitoMetro(id));
 $('quito-metro-dialog').addEventListener('keydown',event => moveMenuFocus(event,Object.keys(metroStops).map(id=>`metro-to-${id}`)));
 for (const dialogId of ['quito-map-dialog','quito-metro-dialog']) {

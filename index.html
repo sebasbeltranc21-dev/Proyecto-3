@@ -14,6 +14,8 @@
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="quito-bakery.css">
+  <script defer src="quito-bakery.js"></script>
   <script defer src="quito-expansion.js"></script>
   <script defer src="quito-map.js"></script>
   <script defer src="scene-wind.js"></script>
@@ -139,6 +141,32 @@
         <div><button data-action="jump" aria-label="Saltar">↑</button><button data-action="attack" aria-label="Golpear">J</button><button data-action="rise" aria-label="Golpe ascendente">I</button><button data-action="dash" aria-label="Esquivar">K</button><button data-action="special" aria-label="Especial">L</button></div>
       </div>
       <div class="match-bottom"><span id="hud-progress"></span><span class="coin-meter" id="hud-coins" hidden></span><span class="support-meter" id="hud-support" hidden></span><button id="quito-map" class="pixel-link" aria-keyshortcuts="M" aria-haspopup="dialog" hidden>MAPA <kbd>M</kbd></button><button id="quito-hour" class="pixel-link" aria-keyshortcuts="T" hidden></button><button id="quito-agility-stop" class="pixel-link" aria-keyshortcuts="Q" hidden></button><span class="focus-meter" id="focus-meter">ESPECIAL 0%</span></div>
+    </section>
+    <section id="bakery-screen" class="game-screen bakery-screen" aria-labelledby="bakery-title" hidden>
+      <header class="bakery-header">
+        <div><p>Panadería de San Blas</p><h2 id="bakery-title" class="screen-heading">Hornada dorada</h2></div>
+        <button id="bakery-exit" class="pixel-button secondary" type="button">SALIR</button>
+      </header>
+      <div id="bakery-scoreboard" class="bakery-scoreboard" aria-label="Marcador">
+        <span id="bakery-round"></span><strong id="bakery-golden"></strong><span id="bakery-best"></span>
+      </div>
+      <div class="bakery-frame">
+        <div class="bakery-stage">
+          <img id="bakery-art" alt="" width="1440" height="810">
+          <canvas id="bakery-canvas" width="960" height="540" aria-hidden="true"></canvas>
+          <div id="bakery-stations" hidden>
+            <button class="bakery-oven" type="button" style="--oven-x:21.77%" aria-keyshortcuts="1"><span class="bakery-oven-plate"><kbd>1</kbd><span></span></span></button>
+            <button class="bakery-oven" type="button" style="--oven-x:49.90%" aria-keyshortcuts="2"><span class="bakery-oven-plate"><kbd>2</kbd><span></span></span></button>
+            <button class="bakery-oven" type="button" style="--oven-x:78.13%" aria-keyshortcuts="3"><span class="bakery-oven-plate"><kbd>3</kbd><span></span></span></button>
+          </div>
+        </div>
+      </div>
+      <footer class="bakery-controls">
+        <p id="bakery-message" role="status"></p>
+        <div id="bakery-seal" class="quito-seal-result" hidden></div>
+        <button id="bakery-action" class="pixel-button primary" type="button">EMPEZAR</button>
+        <button id="bakery-pause" class="pixel-button secondary" type="button" aria-keyshortcuts="Escape P" hidden>PAUSA</button>
+      </footer>
     </section>
   </main>
 
