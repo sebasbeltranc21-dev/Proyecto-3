@@ -309,7 +309,7 @@ const quitoLegislative = { ...quitoBase, city:'Quito · Palacio Legislativo',
 const metroStops = {
   magdalena:{ name:'La Magdalena', area:'magdalena', streetX:162, exitX:251, color:'#f59a92', platformEdge:.800,
     arrival:'La Magdalena · Sal a la avenida y sigue los carteles hacia el parque.' },
-  sanfrancisco:{ name:'San Francisco', area:'sanfrancisco', streetX:178, exitX:260, color:'#f2cb78', platformEdge:.836,
+  sanfrancisco:{ name:'San Francisco', area:'sanfrancisco', streetX:178, exitX:260, color:'#f2cb78', platformEdge:.836, boardingX:510,
     arrival:'San Francisco · Plaza a la izquierda, Bulevar 24 de Mayo al otro lado del andén.' },
   alameda:{ name:'La Alameda', area:'alameda', streetX:137, exitX:220, color:'#87dfc7', platformEdge:.815 },
   ejido:{ name:'El Ejido', area:'ejido', streetX:132, exitX:216, color:'#9acaff', platformEdge:.831,
@@ -320,7 +320,7 @@ const metroStops = {
 const metroPaving = ['#212735','#3a4355','#424f61','#4b5869','#586577','#8593a4'];
 const metroStationRooms = Object.fromEntries(Object.entries(metroStops).map(([id,stop]) => [`metro-${id}`,{
   ...quitoBase, city:stop.fictional?'Quito · Conexión ficticia':'Quito · Metro', name:`Estación ${stop.name}`, backdrop:`quito-anden-${id}.webp`,
-  music:'localForecastElevator', pavingLine:stop.platformEdge, paving:metroPaving, station:id, boarding:601,
+  music:'localForecastElevator', pavingLine:stop.platformEdge, paving:metroPaving, station:id, boarding:stop.boardingX ?? 601,
   doors:id==='sanfrancisco' ? [[91,stop.area,stop.exitX,132],[861,'pasaje-24',198,132]] :
     [[91,stop.area,stop.exitX,132]],
 }]));

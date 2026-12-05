@@ -664,12 +664,28 @@ const sceneAmbience = (() => {
     return t*t*(3-2*t);
   }
 
+  function drawMetroShell(ctx,end) {
+    const outline = [[234,804],[235,646],[245,568],[258,522],[270,490],[295,470],
+      [419,470],[436,438],[519,438],[539,470]];
+    if (end>874) outline.push([760,470],[775,438],[854,438],[874,470]);
+    outline.push([end,470],[end,804]);
+    ctx.save();
+    polygon(ctx,outline);
+    ctx.clip();
+    source(ctx,metroExterior,234,420,end-234,391);
+    ctx.restore();
+  }
+
   function drawStation(ctx,time,base,railcar,track,still) {
     if (!metroExterior.complete || !metroExterior.naturalWidth) return;
     const [left,right,foot] = track;
     const trainHeight = 294;
     const top = foot-trainHeight;
-    const scaleX = (unit-left)/766;
+    const shortPlatform = right<unit;
+    const cabEnd = 565;
+    const doorEnd = 681;
+    const trainEnd = shortPlatform ? doorEnd+cabEnd-234 : unit;
+    const scaleX = (right-left)/(trainEnd-234);
     const scaleY = trainHeight/391;
     const slide = still ? 0 : 1-ease((time-.12)/1.58);
     const open = still ? 1 : ease((time-1.62)/.49);
@@ -681,11 +697,14 @@ const sceneAmbience = (() => {
     ctx.scale(scaleX,scaleY);
     ctx.globalAlpha = base;
     ctx.save();
-    ctx.translate(Math.round(slide*774),0);
-    polygon(ctx,[[234,804],[235,646],[245,568],[258,522],[270,490],[295,470],
-      [419,470],[436,438],[519,438],[539,470],[760,470],[775,438],[854,438],[874,470],[1000,470],[1000,804]]);
-    ctx.clip();
-    source(ctx,metroExterior,234,420,766,391);
+    ctx.translate(Math.round(slide*(trainEnd-226)),0);
+    drawMetroShell(ctx,shortPlatform?doorEnd:unit);
+    if (shortPlatform) {
+      // A matching cab closes the train before the pedestrian arch.
+      ctx.translate(doorEnd+cabEnd,0);
+      ctx.scale(-1,1);
+      drawMetroShell(ctx,cabEnd);
+    }
     ctx.restore();
     if (!slide) slidingDoors(ctx,metroExterior,570,526,106,273,open,[railcar,735,261,191,644]);
     ctx.restore();
