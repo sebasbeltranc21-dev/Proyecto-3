@@ -97,6 +97,9 @@ const rivalStyles = {
 const furniture = { bench:0, table:1, crates:2, planter:3, bin:4, cabinet:5 };
 const { bench,table,crates,planter,bin,cabinet } = furniture;
 const planterLeafRows = [74,98,93,78,63,90,104,83];
+const planterSprigs = [
+  [6,9,6],[2,11,2],[4,0,8],[9,4,8],[6,7,6],[3,3,3],[11,10,11],[0,11,2],
+];
 const stages = [
   { name: 'Carondelet', callout: 'Quito · Plaza Grande', city: 'Quito · Pichincha', tint: '#352a45', stone: '#827484', light: '#e8a474', end: 2220,
     paving: ['#302834','#594a54','#61515b','#66555a','#534652','#9e8071'],
@@ -2898,8 +2901,17 @@ function drawFurniture(object) {
     const sy = Math.floor(object.art/3)*224;
     const time = stageAmbienceTime();
     const pixels = [Math.round(x),Math.round(y),Math.round(width),FLOOR-Math.round(y)];
-    if (object.art===planter && time) sceneWind.drawPlanter(ctx,sprite,sx,sy,...pixels,planterLeafRows[propSet],time,x*.002);
-    else ctx.drawImage(sprite,sx,sy,256,224,...pixels);
+    ctx.drawImage(sprite,sx,sy,256,224,...pixels);
+    if (object.art===planter && time) {
+      const night = state.quito ? quitoNight() : ![4,5,6,7,8].includes(stageIndex);
+      const root = y+height*planterLeafRows[propSet]/224;
+      const plants = planterSprigs[propSet];
+      for (let i=0;i<5;i++) {
+        const at = x+width*(.145+i*.175);
+        sceneWind.drawFlora(ctx,plants[i%plants.length],at,root-3-(i%2)*2,Math.max(8,height*(.28+i%2*.05)),
+          time,at*.15,night,.93);
+      }
+    }
     return;
   }
   const wood = state.stage.stone;
@@ -3558,15 +3570,10 @@ function drawQuitoCampusDetails() {
     rect(at-13,base-11,26,4,'#bb6851');
     rect(at-12,base-17,24,6,'#3f633d');
     const time = stageAmbienceTime();
-    const wind = time ? sceneWind.windAt(time,at) : 0;
-    rect(at-9+wind,base-21,18,7,'#64854a');
-    for (const flower of [-8,0,7]) {
-      const tip = at+flower+wind*(flower===0?3.9:2.5);
-      const y = base-24+(flower===0?0:4);
-      rect((at+flower+tip)/2,y+3,2,7,'#577143');
-      rect(tip,y,4,4,'#da706f');
-      rect(tip+1,y,2,2,'#ffa592');
-    }
+    const night = quitoNight();
+    sceneWind.drawFlora(ctx,4,at-6,base-12,15,time,at*.20,night);
+    sceneWind.drawFlora(ctx,9,at+3,base-13,18,time,at*.19,night);
+    sceneWind.drawFlora(ctx,4,at+9,base-12,13,time,at*.23,night);
   }
 }
 

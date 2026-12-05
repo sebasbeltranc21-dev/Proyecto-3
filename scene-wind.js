@@ -2,7 +2,9 @@
 
 const sceneWind = (() => {
   const layersByImage = new WeakMap();
-  const planterTops = new WeakMap();
+  const flora = new Image();
+  flora.src = 'assets/flora-ambiente.webp';
+  const floraCell = 64;
 
   function windAt(time,anchor) {
     return Math.sin(time*1.53-anchor*.014)*.64 +
@@ -51,31 +53,95 @@ const sceneWind = (() => {
     return scarlet || pink || violet || orangeRed;
   }
 
-  function tracePetals(mask,width,height) {
-    // Keep connected patches of pigment. Single pixels on the surrounding
-    // masonry and compression flecks have no visible shape to animate.
-    const queue = new Int32Array(mask.length);
-    for (let start=0;start<mask.length;start++) {
-      if (mask[start]!==1) continue;
-      mask[start] = 2;
-      queue[0] = start;
-      let read = 0;
-      let count = 1;
-      while (read<count) {
-        const at = queue[read++];
-        const x = at%width;
-        const y = Math.floor(at/width);
-        for (let row=Math.max(0,y-1);row<=Math.min(height-1,y+1);row++) {
-          for (let col=Math.max(0,x-1);col<=Math.min(width-1,x+1);col++) {
-            const next = row*width+col;
-            if (mask[next]!==1) continue;
-            mask[next] = 2;
-            queue[count++] = next;
-          }
-        }
-      }
-      if (count<4) for (let i=0;i<count;i++) mask[queue[i]] = 0;
+  function sprigKind(type,palette,r,g,b,seed) {
+    if (type==='tree') {
+      if (palette==='dry') return 3;
+      if (palette==='tropical') return [2,11,10][seed%3];
+      return g-b<31 ? 1 : [0,10,11][seed%3];
     }
+    if (palette==='cream') return 7;
+    if (palette==='violet' && b>r) return 6;
+    if (palette==='warm' && g>b) return 8;
+    return b>r*.35 ? [5,9,5][seed%3] : 4;
+  }
+
+  function findSprigs(img,[x,y,w,h,type,outline,palette]) {
+    const width = Math.max(1,Math.ceil(w));
+    const height = Math.max(1,Math.ceil(h*.68));
+    const sample = makeCanvas(width,height,true);
+    if (outline) {
+      trace(sample,outline.map(([px,py])=>[px-x,(py-y)*height/h]));
+      sample.clip();
+    }
+    sample.drawImage(img,x*img.naturalWidth/1000,y*img.naturalHeight/1000,
+      w*img.naturalWidth/1000,h*img.naturalHeight/1000,0,0,width,height);
+    let pixels;
+    try { pixels = sample.getImageData(0,0,width,height).data; }
+    catch (error) {
+      if (error.name!=='SecurityError') throw error;
+      return [];
+    }
+    const flower = type==='flower';
+    const columns = Math.min(8,Math.max(2,Math.ceil(w/(flower?36:47))));
+    const rows = Math.min(4,Math.max(1,Math.ceil(h/(flower?82:108))));
+    const seeds = [];
+    for (let row=0;row<rows;row++) for (let column=0;column<columns;column++) {
+      const left = Math.floor(width*column/columns);
+      const right = Math.floor(width*(column+1)/columns);
+      const top = Math.floor(height*row/rows);
+      const bottom = Math.floor(height*(row+1)/rows);
+      const eligible = [];
+      let totalX = 0;
+      let totalY = 0;
+      for (let py=top;py<bottom;py++) for (let px=left;px<right;px++) {
+        const p = (py*width+px)*4;
+        const r=pixels[p], g=pixels[p+1], b=pixels[p+2];
+        const dry = palette==='dry' && r>=83 && r>g*1.07 && g>b*1.55;
+        const lit = palette==='lamplight' && g>25 && g<130 && r<=g*1.38 && g>b*1.49 && g-b>12;
+        const match = flower ? isPetal(r,g,b,palette) : dry || lit || separatedPixel(type,r,g,b);
+        if (pixels[p+3]<230 || !match) continue;
+        eligible.push(p);
+        totalX += px;
+        totalY += py;
+      }
+      const minimum = Math.max(3,Math.floor((right-left)*(bottom-top)*(flower?.023:.066)));
+      if (eligible.length<minimum) continue;
+      const middleX = totalX/eligible.length;
+      const middleY = totalY/eligible.length;
+      let closest = Infinity;
+      let planted = eligible[0];
+      for (const p of eligible) {
+        const at = p/4;
+        const distance = (at%width-middleX)**2+(Math.floor(at/width)-middleY)**2;
+        if (distance>=closest) continue;
+        planted = p;
+        closest = distance;
+      }
+      const at = planted/4;
+      const px = x+(at%width)*w/width;
+      const py = y+Math.floor(at/width)*h/height;
+      const n = Math.floor(px*17+py*13);
+      seeds.push({x:px,y:py,art:sprigKind(type,palette,pixels[planted],pixels[planted+1],pixels[planted+2],n),
+        phase:n*.127,size:.78+(n%11)*.044});
+    }
+    return seeds;
+  }
+
+  function drawFlora(ctx,art,x,y,size,time,phase,night,alpha=1,projection=null,loose=false) {
+    if (!flora.complete || !flora.naturalWidth) return;
+    const breeze = time ? windAt(time+phase*.018,phase*4) : 0;
+    const detail = time ? Math.sin(time*(loose?3.4:2.7)+phase) : 0;
+    const bend = loose ? detail*.73+breeze*.19 : detail*.13+breeze*.16;
+    const width = loose ? .63+Math.abs(Math.cos(time*3.1+phase))*.37 : 1-detail*.085;
+    ctx.save();
+    ctx.translate(x,y);
+    if (projection) ctx.scale(1/projection.a,1/projection.d);
+    ctx.rotate(bend);
+    ctx.scale(width,1);
+    ctx.globalAlpha *= alpha;
+    const atlasY = Math.floor(art/4)*floraCell+(night?256:0);
+    ctx.drawImage(flora,(art%4)*floraCell,atlasY,floraCell,floraCell,-size*.5,-size*(loose?.5:.92),size,size);
+    ctx.restore();
   }
 
   function makeLayer(img,[x,y,w,h,type,outline,palette]) {
@@ -84,7 +150,6 @@ const sceneWind = (() => {
     const pad = 4;
     const width = Math.max(1,Math.round(w*scaleX));
     const height = Math.max(1,Math.round(h*scaleY));
-    const flower = type==='flower';
     const boundedFlag = type==='flag' && (palette==='draped' || palette==='bounded');
     const crop = makeCanvas(width,height);
     if (boundedFlag) {
@@ -108,10 +173,10 @@ const sceneWind = (() => {
     } catch (error) {
       // Pages opened directly from disk can display the art but cannot read its pixels.
       if (error.name!=='SecurityError') throw error;
-      return outline && !flower ? {x,y,w,h,type,front:crop.canvas} : null;
+      return outline ? {x,y,w,h,type,front:crop.canvas} : null;
     }
 
-    const repair = flower || type==='banner' || Boolean(outline);
+    const repair = type==='banner' || Boolean(outline);
     const backdrop = repair ? makeCanvas(width,height) : null;
     const under = repair ? backdrop.createImageData(width,height) : null;
     const picked = new Uint8Array(width*height);
@@ -119,16 +184,15 @@ const sceneWind = (() => {
     for (let i=0, p=0;i<picked.length;i++,p+=4) {
       if (pixels[p+3]<128) continue;
       const r = pixels[p], g = pixels[p+1], b = pixels[p+2];
-      if (flower ? isPetal(r,g,b,palette) : outline || separatedPixel(type,r,g,b)) picked[i] = 1;
+      if (outline || separatedPixel(type,r,g,b)) picked[i] = 1;
     }
-    if (flower) tracePetals(picked,width,height);
     for (let i=0,p=3;i<picked.length;i++,p+=4) {
       if (!picked[i]) pixels[p] = 0;
     }
     if (!picked.some(value=>value!==0)) return null;
 
     if (under) {
-      const spread = outline && !flower ? 2 : 0;
+      const spread = outline ? 2 : 0;
       for (let row=0;row<height;row++) restoreRow(row,spread);
       backdrop.putImageData(under,0,0);
     }
@@ -159,7 +223,7 @@ const sceneWind = (() => {
         for (let j=col;j<end;j++) {
           const pixel = (row*width+j)*4;
           // A narrow sample of nearby stone or sky fills the uncovered area.
-          const blend = outline && !flower ? 1 : (j-col+.5)/(end-col);
+          const blend = outline ? 1 : (j-col+.5)/(end-col);
           for (let k=0;k<3;k++) {
             under.data[pixel+k] = source.data[left+k]*(1-blend)+source.data[right+k]*blend;
           }
@@ -171,13 +235,12 @@ const sceneWind = (() => {
   }
 
   function stripPositions(x,y,w,h,type,time,flag,draped) {
-    const foliage = type==='tree' || type==='flower' || type==='planter';
     const flex = flag ? Math.min(24,h*.17) : type==='banner' ? Math.min(16,w*.31) :
-      draped ? 5.8 : type==='flower' ? 5.2 : type==='tree' ? 7.4 : type==='planter' ? 5.1 : type==='bag' ? 4.8 : 7.5;
+      draped ? 5.8 : type==='bag' ? 4.8 : 7.5;
     const breeze = windAt(time,x);
     return position => {
-      // Flags are tied to a mast. Drapes hang from a bar. Plants bend from their base.
-      const free = (foliage ? 1-position : position)**1.28;
+      // Flags are tied to a mast and drapes hang from a bar.
+      const free = position**1.28;
       const cadence = time*(flag?4.0:2.7)-position*(flag?7.2:3.9)+x*.016;
       const bend = free*flex*(.56*breeze+.45*Math.sin(cadence)+.17*Math.sin(cadence*1.66+.4));
       const tuck = free*flex*(.19*Math.cos(cadence+.6)+.13*Math.sin(time*1.4+x*.018));
@@ -188,7 +251,6 @@ const sceneWind = (() => {
   function paintLayer(ctx,layer,time,base) {
     const {x,y,w,h,type,front,back,outline,draped} = layer;
     const flag = type==='flag' && !draped;
-    const foliage = type==='tree' || type==='flower';
     if (outline) {
       // Moving folds stay within the visible fabric. The mast, mural and
       // window reflections in the Assembly remain on the original plane.
@@ -200,10 +262,10 @@ const sceneWind = (() => {
       ctx.globalAlpha = base;
       ctx.drawImage(back,x,y,w,h);
     }
-    ctx.globalAlpha = base*(back?1:foliage?.89:.86);
+    ctx.globalAlpha = base*(back?1:.86);
     const pose = stripPositions(x,y,w,h,type,time,flag,draped);
     const textureSize = flag ? front.width : front.height;
-    const stripCount = Math.max(1,Math.min(flag?23:foliage?13:17,Math.ceil(textureSize/3)));
+    const stripCount = Math.max(1,Math.min(flag?23:17,Math.ceil(textureSize/3)));
     let [prevX,prevY] = pose(0);
     for (let i=0;i<stripCount;i++) {
       const start = Math.round((flag?front.width:front.height)*i/stripCount);
@@ -226,12 +288,26 @@ const sceneWind = (() => {
     if (outline) ctx.restore();
   }
 
-  function draw(ctx,img,designs,time,base,visible) {
+  function draw(ctx,img,designs,time,base,visible,night=false) {
     let layers = layersByImage.get(img);
     if (!layers) layersByImage.set(img,layers=new Map());
+    const projection = ctx.getTransform();
     for (const design of designs) {
-      const [x,y,w,h] = design;
+      const [x,y,w,h,type] = design;
       if (x+w+28<visible.left || x-28>visible.right || y+h+30<visible.top || y-30>visible.bottom) continue;
+      if (type==='flower' || type==='tree') {
+        if (!flora.complete || !flora.naturalWidth) continue;
+        if (!layers.has(design)) layers.set(design,findSprigs(img,design));
+        const size = type==='tree' ? Math.max(9,Math.min(20,h*projection.d*.15)) :
+          Math.max(6,Math.min(17,Math.min(w*projection.a,h*projection.d)*.41));
+        ctx.globalAlpha = base;
+        for (const sprig of layers.get(design)) {
+          if (sprig.x+20<visible.left || sprig.x-20>visible.right || sprig.y+35<visible.top || sprig.y-35>visible.bottom) continue;
+          const height = size*sprig.size;
+          drawFlora(ctx,sprig.art,sprig.x,sprig.y+height*.39/projection.d,height,time,sprig.phase,night,.84,projection);
+        }
+        continue;
+      }
       if (!layers.has(design)) layers.set(design,makeLayer(img,design));
       const layer = layers.get(design);
       if (layer) paintLayer(ctx,layer,time,base);
@@ -239,21 +315,5 @@ const sceneWind = (() => {
     ctx.globalAlpha = base;
   }
 
-  function drawPlanter(ctx,img,sx,sy,x,y,w,h,cut,time,phase) {
-    let front = planterTops.get(img);
-    if (!front) {
-      const crop = makeCanvas(256,cut);
-      crop.drawImage(img,sx,sy,256,cut,0,0,256,cut);
-      front = crop.canvas;
-      planterTops.set(img,front);
-    }
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(w/256,h/224);
-    ctx.drawImage(img,sx,sy+cut,256,224-cut,0,cut,256,224-cut);
-    paintLayer(ctx,{x:0,y:0,w:256,h:cut,type:'planter',front},time+phase,ctx.globalAlpha);
-    ctx.restore();
-  }
-
-  return { draw, drawPlanter, windAt };
+  return { draw, drawFlora, windAt, flora };
 })();
