@@ -11,7 +11,10 @@ const finaleGround = 169;
 const finaleFramesPerBeat = 12;
 const finaleFramesPerPhrase = 16;
 const finaleClosingPhrase = 79;
-const finaleClosingPose = 4;
+const finaleAccentClip = 2;
+const finaleAccentPeak = 8;
+const finaleDownbeat = .02;
+const finaleDanceEntrance = 2.02;
 const finaleCreatorLines = [
   { title:'Llegaste muy lejos', text:'Recorriste Quito, llenaste el pasaporte y volviste a La Ronda para la última noche. Me alegra que hayas llegado hasta aquí.' },
   { title:'Gracias por jugar', text:'Gracias por recorrer este Quito conmigo. Ya hicieron espacio para ti en la pista. Esta última canción es para ti.' },
@@ -24,28 +27,35 @@ const finaleAngles = {
   high:{file:'quito-candela-alto.webp', floor:[[216,151],[744,151],[869,475],[91,475]], scale:[.27,.51]},
 };
 const finaleShots = [
-  { at:0,angle:'front',ball:true,zoom:2.65 },
-  { at:2,angle:'front',zoom:1,pan:-7 },
-  { at:5.5,angle:'front',zoom:1.16,pan:18 },
-  { at:8,angle:'side',zoom:1.05,pan:-26 },
-  { at:10.5,angle:'high',zoom:1,pan:0 },
-  { at:14,angle:'front',zoom:1.62,pan:-19 },
-  { at:18,angle:'side',zoom:1.43,pan:26 },
-  { at:22,angle:'front',zoom:1.36,pan:18 },
-  { at:25.5,angle:'side',ball:true,zoom:2.95 },
-  { at:28,angle:'side',zoom:1.06,pan:-14 },
-  { at:31,angle:'high',zoom:1.09,pan:12 },
-  { at:34,angle:'front',zoom:1.74,pan:-14 },
-  { at:37,angle:'high',zoom:1,pan:0 },
-  { at:39,angle:'front',ball:true,zoom:2.75 },
-  { at:41,angle:'front',zoom:1,pan:0 },
-  { at:44,angle:'side',zoom:1.05,pan:24 },
-  { at:48,angle:'side',zoom:1.54,pan:-24 },
-  { at:51,angle:'high',zoom:1,pan:0 },
-  { at:53,angle:'front',zoom:1.27,pan:0 },
+  { at:0,angle:'front',ball:true,opening:true,zoom:3.02 },
+  { at:4.02,angle:'front',zoom:1,pan:-7 },
+  { at:6.02,angle:'side',zoom:1.05,pan:-21 },
+  { at:8.02,angle:'side',zoom:1.22,pan:26 },
+  { at:10.52,angle:'high',zoom:1,pan:0 },
+  { at:14.02,angle:'front',zoom:1.62,pan:-19 },
+  { at:18.02,angle:'side',zoom:1.43,pan:26 },
+  { at:22.02,angle:'front',zoom:1.36,pan:18 },
+  { at:25.52,angle:'side',ball:true,zoom:2.95 },
+  { at:28.02,angle:'side',zoom:1.06,pan:-14 },
+  { at:31.02,angle:'high',zoom:1.09,pan:12 },
+  { at:34.02,angle:'front',zoom:1.74,pan:-14 },
+  { at:37.02,angle:'high',zoom:1,pan:0 },
+  { at:39.02,angle:'front',ball:true,zoom:2.75 },
+  { at:41.02,angle:'front',zoom:1,pan:0 },
+  { at:44.02,angle:'side',zoom:1.05,pan:24 },
+  { at:48.02,angle:'side',zoom:1.54,pan:-24 },
+  { at:51.02,angle:'high',zoom:1,pan:0 },
+  { at:53.02,angle:'front',zoom:1.27,pan:0 },
 ];
-const finaleDanceFiles = ['lateral','vuelta'];
-const finaleDanceOrder = [0,0,1,0,1,0,1,1];
+const finaleDanceFiles = ['lateral','vuelta','acento'];
+const finaleDanceSections = [
+  {at:3,steps:[2,2,0,2,1,2]},
+  {at:15,steps:[0,1,0,1,2,0],answer:true},
+  {at:27,steps:[2,0,2,1,2,0],turn:true},
+  {at:39,steps:[0,2,1,2,0,2],answer:true,turn:true},
+  {at:57,steps:[0,1,2,1,0,2],answer:true},
+  {at:69,steps:[2,0,2,2,1,2]},
+];
 const finaleGlow = ['#57dbe9','#f5a888','#e57abd','#a58bfa','#ffdc95'];
 let quitoFinaleReady = false;
 let quitoFinale = null;
@@ -72,7 +82,7 @@ function updateQuitoFinaleInvite() {
 function buildFinaleCast(hero) {
   const guests = [...characters.filter(person=>person.art!==hero),
     ...Object.values(quitoCast)].map(person=>person.art);
-  const dancers = [{art:hero,u:.50,v:.72,lead:true,index:0}];
+  const dancers = [{art:hero,u:.50,v:.72,lead:true}];
   const rows = [
     [.60,[.11,.28,.40,.62,.74,.90]],
     [.46,[.21,.35,.52,.68,.83]],
@@ -82,7 +92,7 @@ function buildFinaleCast(hero) {
   ];
   rows.forEach(([v,places])=>places.forEach(u=>{
     const index = dancers.length;
-    dancers.push({art:guests[index-1],u,v,index});
+    dancers.push({art:guests[index-1],u,v});
   }));
   return dancers;
 }
@@ -273,24 +283,31 @@ function drawFinaleLights(paint,angle,time,detail) {
 }
 
 function positionFinaleDancer(dancer,angle,time) {
-  const beat=Math.max(0,(time-.02)*2);
-  const offset=dancer.lead?0:(dancer.index%4)*.11;
-  const localBeat=beat+offset;
-  const groove=localBeat*finaleFramesPerBeat;
+  const beat=Math.max(0,(time-finaleDownbeat)*2);
+  const groove=time<finaleDanceEntrance?0:beat*finaleFramesPerBeat;
   const phrase=Math.floor(groove/finaleFramesPerPhrase);
   const closing=phrase>=finaleClosingPhrase;
   const phase=groove%finaleFramesPerPhrase;
-  const group=dancer.lead?0:dancer.index%3;
-  const clip=closing?1:finaleDanceOrder[(phrase+group)%finaleDanceOrder.length];
-  const frame=closing?Math.min(finaleClosingPose,Math.floor(groove-finaleClosingPhrase*finaleFramesPerPhrase)):Math.floor(phase);
-  const transfer=closing||motionReduced?0:Math.sin(phase/finaleFramesPerPhrase*Math.PI*2)*(clip===0?.012:-.009);
+  const section=finaleDanceSections.findLast(item=>item.at<=phrase)??finaleDanceSections[0];
+  const count=Math.max(0,phrase-section.at);
+  const row=dancer.lead?0:Math.round((.86-dancer.v)*5);
+  const response=section.answer?row%3:0;
+  const clip=closing?finaleAccentClip:section.steps[(count+response)%section.steps.length];
+  const accent=clip===finaleAccentClip;
+  const step=Math.floor(phase);
+  const frame=closing?Math.min(finaleAccentPeak,Math.floor(groove-finaleClosingPhrase*finaleFramesPerPhrase)):
+    accent?Math.min(step,finaleFramesPerPhrase-step):step;
+  const turn=Boolean(section.turn && Math.floor(count/2)%2 && !closing);
+  const facing=(dancer.u>.5?-1:1)*(turn?-1:1);
+  const stepCycle=Math.sin(phase/finaleFramesPerPhrase*Math.PI*2);
+  const transfer=closing||motionReduced||accent?0:stepCycle*facing*(clip===0?.012:.009);
   const crescent=dancer.lead||motionReduced?0:Math.min(clamp((time-25.5)/3,0,1),clamp((49-time)/3,0,1));
   const u=.50+(dancer.u-.50)*(1-crescent*.09)+transfer;
   const back=dancer.v+crescent*(Math.abs(dancer.u-.50)-.23)*.21;
   const [x,y]=finaleGroundPoint(angle,u,back);
   const scale=(angle.scale[0]+(angle.scale[1]-angle.scale[0])*back)*(dancer.lead?1.17:1);
-  const face=dancer.u>.5?-1:1;
-  return { x:Math.round(x),y:Math.round(y),scale,face,clip,frame,row:finaleAtlasRows.get(dancer.art) };
+  const hop=accent&&!closing&&!motionReduced?Math.sin(Math.PI*clamp((phase-4)/8,0,1))*22*scale:0;
+  return { x:Math.round(x),y:Math.round(y),scale,face:facing,hop,clip,frame,row:finaleAtlasRows.get(dancer.art) };
 }
 
 function drawFinaleDancers(paint,scene,angle) {
@@ -302,7 +319,7 @@ function drawFinaleDancers(paint,scene,angle) {
   paint.clip();
   for (const actor of actors) {
     paint.save();
-    paint.translate(actor.x,actor.y);
+    paint.translate(actor.x,actor.y+actor.hop*.29);
     paint.scale(actor.face,-1);
     paint.globalAlpha=.125;
     pixels(actor,-finaleGround*actor.scale*.29,finaleFrameHeight*actor.scale*.29);
@@ -310,16 +327,31 @@ function drawFinaleDancers(paint,scene,angle) {
   }
   paint.restore();
   for (const actor of actors) {
-    const span=Math.round(actor.scale*56);
+    const span=Math.round(actor.scale*56-Math.min(actor.hop*.7,12));
     paint.fillStyle='#100a17a8';
     paint.fillRect(actor.x-span/2,actor.y-2,span,4);
     paint.fillRect(actor.x-span*.36,actor.y-4,span*.72,8);
     paint.save();
-    paint.translate(actor.x,actor.y);
+    paint.translate(actor.x,actor.y-actor.hop);
     paint.scale(actor.face,1);
     pixels(actor,-finaleGround*actor.scale,finaleFrameHeight*actor.scale);
     paint.restore();
   }
+}
+
+function finaleCamera(shot,elapsed) {
+  const angle=finaleAngles[shot.angle];
+  const ground=finaleGroundPoint(angle,.5,.64);
+  const descent=shot.opening?(motionReduced?Number(elapsed>=finaleDanceEntrance):clamp((elapsed-.74)/2.02,0,1)):0;
+  const travel=descent*descent*(3-2*descent);
+  const zoom=shot.zoom+(shot.opening?(1.10-shot.zoom)*travel:motionReduced?0:Math.min(elapsed,3)*.026);
+  const anchor=shot.ball?angle.ball:ground;
+  const anchorY=anchor[1]+(ground[1]-anchor[1])*travel;
+  const pan=motionReduced?0:(shot.pan??0)*Math.sin(elapsed*.7);
+  const offsetX=clamp(anchor[0]+pan-480/zoom,0,960-960/zoom);
+  const aim=shot.ball?255+105*travel:360;
+  const offsetY=clamp(anchorY-aim/zoom,0,540-540/zoom);
+  return {angle,zoom,offsetX,offsetY,detail:Boolean(shot.ball&&travel<.23)};
 }
 
 function drawQuitoFinale() {
@@ -337,20 +369,14 @@ function drawQuitoFinale() {
   const {time}=scene;
   while (scene.shot<finaleShots.length-1 && time>=finaleShots[scene.shot+1].at) scene.shot++;
   const shot=finaleShots[scene.shot];
-  const angle=finaleAngles[shot.angle];
-  const elapsed=time-shot.at;
-  const zoom=shot.zoom+(motionReduced?0:Math.min(elapsed,3)*.026);
-  const anchor=shot.ball?angle.ball:finaleGroundPoint(angle,.50,.64);
-  const pan=motionReduced?0:(shot.pan??0)*Math.sin(elapsed*.7);
-  const offsetX=clamp(anchor[0]+pan-480/zoom,0,960-960/zoom);
-  const offsetY=clamp(anchor[1]-(shot.ball?255:360)/zoom,0,540-540/zoom);
+  const {angle,zoom,offsetX,offsetY,detail}=finaleCamera(shot,time-shot.at);
   paint.save();
   paint.imageSmoothingEnabled=false;
   paint.scale(zoom,zoom);
   paint.translate(-offsetX,-offsetY);
   paint.drawImage(scene.art.rooms[shot.angle],0,0,960,540);
-  drawFinaleLights(paint,angle,time,shot.ball);
-  if (!shot.ball) drawFinaleDancers(paint,scene,angle);
+  drawFinaleLights(paint,angle,time,detail);
+  if (!detail) drawFinaleDancers(paint,scene,angle);
   paint.restore();
   const fade=1-finaleMusicGain();
   paint.fillStyle=`rgba(16,9,24,${fade})`;
