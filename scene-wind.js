@@ -85,9 +85,16 @@ const sceneWind = (() => {
     const width = Math.max(1,Math.round(w*scaleX));
     const height = Math.max(1,Math.round(h*scaleY));
     const flower = type==='flower';
+    const boundedFlag = type==='flag' && (palette==='draped' || palette==='bounded');
+    const crop = makeCanvas(width,height);
+    if (boundedFlag) {
+      trace(crop,outline.map(([px,py])=>[(px-x)*scaleX,(py-y)*scaleY]));
+      crop.clip();
+      crop.drawImage(img,x*scaleX,y*scaleY,width,height,0,0,width,height);
+      return {x,y,w,h,type,front:crop.canvas,outline,draped:palette==='draped'};
+    }
     const sample = makeCanvas(width+2*pad,height,true);
     sample.drawImage(img,x*scaleX-pad,y*scaleY,width+2*pad,height,0,0,width+2*pad,height);
-    const crop = makeCanvas(width,height);
     if (outline) {
       trace(crop,outline.map(([px,py])=>[(px-x)*scaleX,(py-y)*scaleY]));
       crop.clip();
@@ -163,11 +170,10 @@ const sceneWind = (() => {
     }
   }
 
-  function stripPositions(x,y,w,h,type,time) {
-    const flag = type==='flag';
+  function stripPositions(x,y,w,h,type,time,flag,draped) {
     const foliage = type==='tree' || type==='flower' || type==='planter';
     const flex = flag ? Math.min(24,h*.17) : type==='banner' ? Math.min(16,w*.31) :
-      type==='flower' ? 5.2 : type==='tree' ? 7.4 : type==='planter' ? 5.1 : type==='bag' ? 4.8 : 7.5;
+      draped ? 5.8 : type==='flower' ? 5.2 : type==='tree' ? 7.4 : type==='planter' ? 5.1 : type==='bag' ? 4.8 : 7.5;
     const breeze = windAt(time,x);
     return position => {
       // Flags are tied to a mast. Drapes hang from a bar. Plants bend from their base.
@@ -180,15 +186,22 @@ const sceneWind = (() => {
   }
 
   function paintLayer(ctx,layer,time,base) {
-    const {x,y,w,h,type,front,back} = layer;
-    const flag = type==='flag';
+    const {x,y,w,h,type,front,back,outline,draped} = layer;
+    const flag = type==='flag' && !draped;
     const foliage = type==='tree' || type==='flower';
+    if (outline) {
+      // Moving folds stay within the visible fabric. The mast, mural and
+      // window reflections in the Assembly remain on the original plane.
+      ctx.save();
+      trace(ctx,outline);
+      ctx.clip();
+    }
     if (back) {
       ctx.globalAlpha = base;
       ctx.drawImage(back,x,y,w,h);
     }
     ctx.globalAlpha = base*(back?1:foliage?.89:.86);
-    const pose = stripPositions(x,y,w,h,type,time);
+    const pose = stripPositions(x,y,w,h,type,time,flag,draped);
     const textureSize = flag ? front.width : front.height;
     const stripCount = Math.max(1,Math.min(flag?23:foliage?13:17,Math.ceil(textureSize/3)));
     let [prevX,prevY] = pose(0);
@@ -210,6 +223,7 @@ const sceneWind = (() => {
       prevX = nextX;
       prevY = nextY;
     }
+    if (outline) ctx.restore();
   }
 
   function draw(ctx,img,designs,time,base,visible) {
