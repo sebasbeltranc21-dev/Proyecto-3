@@ -31,8 +31,7 @@ const sceneWind = (() => {
     const red = r>42 && r-g>19 && r>g*1.23 && r>=b*1.02;
     const pink = r>61 && b>49 && r-g>25 && b-g>12 && r>b*1.07;
     switch (type) {
-      case 'tree': return green || (pink && r>112);
-      case 'flower': return green || red || pink;
+      case 'tree': return green && (g>=r+4 || (g>=r && g-b>31));
       case 'banner': return red || (r>55 && r-g>11 && g>b*1.29);
       case 'flag': return green || red || pink || (r>78 && r-b>22) || (b>62 && b-r>26 && g>r*1.22);
       case 'awning': return green || (r>90 && r-g>10 && r-b>36);
@@ -41,12 +40,51 @@ const sceneWind = (() => {
     }
   }
 
-  function makeLayer(img,[x,y,w,h,type,outline]) {
+  function isPetal(r,g,b,palette) {
+    if (palette==='cream') {
+      return r>=151 && g>=134 && b>=105 && r-g<36 && g-b<45 && b<=g+12;
+    }
+    const scarlet = r>=103 && g<r*.54 && b>=g+3 && b<=r*.84;
+    const pink = r>=104 && r-g>=48 && b-g>=13 && g<r*.51 && b<=r*1.12;
+    const violet = palette==='violet' && r>=69 && r-g>25 && b-g>36 && b<=r*1.77;
+    const orangeRed = palette==='warm' && r>=110 && g<r*.53 && g>=b*1.08 && r-b>=61;
+    return scarlet || pink || violet || orangeRed;
+  }
+
+  function tracePetals(mask,width,height) {
+    // Keep connected patches of pigment. Single pixels on the surrounding
+    // masonry and compression flecks have no visible shape to animate.
+    const queue = new Int32Array(mask.length);
+    for (let start=0;start<mask.length;start++) {
+      if (mask[start]!==1) continue;
+      mask[start] = 2;
+      queue[0] = start;
+      let read = 0;
+      let count = 1;
+      while (read<count) {
+        const at = queue[read++];
+        const x = at%width;
+        const y = Math.floor(at/width);
+        for (let row=Math.max(0,y-1);row<=Math.min(height-1,y+1);row++) {
+          for (let col=Math.max(0,x-1);col<=Math.min(width-1,x+1);col++) {
+            const next = row*width+col;
+            if (mask[next]!==1) continue;
+            mask[next] = 2;
+            queue[count++] = next;
+          }
+        }
+      }
+      if (count<4) for (let i=0;i<count;i++) mask[queue[i]] = 0;
+    }
+  }
+
+  function makeLayer(img,[x,y,w,h,type,outline,palette]) {
     const scaleX = img.naturalWidth/1000;
     const scaleY = img.naturalHeight/1000;
     const pad = 4;
     const width = Math.max(1,Math.round(w*scaleX));
     const height = Math.max(1,Math.round(h*scaleY));
+    const flower = type==='flower';
     const sample = makeCanvas(width+2*pad,height,true);
     sample.drawImage(img,x*scaleX-pad,y*scaleY,width+2*pad,height,0,0,width+2*pad,height);
     const crop = makeCanvas(width,height);
@@ -63,22 +101,27 @@ const sceneWind = (() => {
     } catch (error) {
       // Pages opened directly from disk can display the art but cannot read its pixels.
       if (error.name!=='SecurityError') throw error;
-      return outline ? {x,y,w,h,type,front:crop.canvas} : null;
+      return outline && !flower ? {x,y,w,h,type,front:crop.canvas} : null;
     }
 
-    const foliage = type==='tree' || type==='flower';
-    const repair = !foliage && (type==='banner' || Boolean(outline));
+    const repair = flower || type==='banner' || Boolean(outline);
     const backdrop = repair ? makeCanvas(width,height) : null;
     const under = repair ? backdrop.createImageData(width,height) : null;
     const picked = new Uint8Array(width*height);
     const pixels = selected.data;
     for (let i=0, p=0;i<picked.length;i++,p+=4) {
-      picked[i] = pixels[p+3]>100 && (outline || separatedPixel(type,pixels[p],pixels[p+1],pixels[p+2])) ? 1 : 0;
-      if (!picked[i]) pixels[p+3] = 0;
+      if (pixels[p+3]<128) continue;
+      const r = pixels[p], g = pixels[p+1], b = pixels[p+2];
+      if (flower ? isPetal(r,g,b,palette) : outline || separatedPixel(type,r,g,b)) picked[i] = 1;
     }
+    if (flower) tracePetals(picked,width,height);
+    for (let i=0,p=3;i<picked.length;i++,p+=4) {
+      if (!picked[i]) pixels[p] = 0;
+    }
+    if (!picked.some(value=>value!==0)) return null;
 
     if (under) {
-      const spread = outline ? 2 : 0;
+      const spread = outline && !flower ? 2 : 0;
       for (let row=0;row<height;row++) restoreRow(row,spread);
       backdrop.putImageData(under,0,0);
     }
@@ -86,8 +129,9 @@ const sceneWind = (() => {
     return { x,y,w,h,type,front:crop.canvas,back:backdrop?.canvas };
 
     function restoreRow(row,padding) {
-      const covered = new Uint8Array(width);
-      for (let offset=-padding;offset<=padding;offset++) {
+      const start = row*width;
+      const covered = padding ? new Uint8Array(width) : picked.subarray(start,start+width);
+      for (let offset=-padding;padding && offset<=padding;offset++) {
         const from = row+offset;
         if (from<0 || from>=height) continue;
         for (let col=0;col<width;col++) {
@@ -108,7 +152,7 @@ const sceneWind = (() => {
         for (let j=col;j<end;j++) {
           const pixel = (row*width+j)*4;
           // A narrow sample of nearby stone or sky fills the uncovered area.
-          const blend = outline ? 1 : (j-col+.5)/(end-col);
+          const blend = outline && !flower ? 1 : (j-col+.5)/(end-col);
           for (let k=0;k<3;k++) {
             under.data[pixel+k] = source.data[left+k]*(1-blend)+source.data[right+k]*blend;
           }
@@ -123,7 +167,7 @@ const sceneWind = (() => {
     const flag = type==='flag';
     const foliage = type==='tree' || type==='flower' || type==='planter';
     const flex = flag ? Math.min(24,h*.17) : type==='banner' ? Math.min(16,w*.31) :
-      type==='flower' ? 6.9 : type==='tree' ? 7.4 : type==='planter' ? 5.1 : type==='bag' ? 4.8 : 7.5;
+      type==='flower' ? 5.2 : type==='tree' ? 7.4 : type==='planter' ? 5.1 : type==='bag' ? 4.8 : 7.5;
     const breeze = windAt(time,x);
     return position => {
       // Flags are tied to a mast. Drapes hang from a bar. Plants bend from their base.
@@ -143,7 +187,7 @@ const sceneWind = (() => {
       ctx.globalAlpha = base;
       ctx.drawImage(back,x,y,w,h);
     }
-    ctx.globalAlpha = base*(foliage?.89:back?1:.86);
+    ctx.globalAlpha = base*(back?1:foliage?.89:.86);
     const pose = stripPositions(x,y,w,h,type,time);
     const textureSize = flag ? front.width : front.height;
     const stripCount = Math.max(1,Math.min(flag?23:foliage?13:17,Math.ceil(textureSize/3)));
