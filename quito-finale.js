@@ -3,9 +3,14 @@ const quitoFinaleName = 'Última noche en La Ronda';
 const quitoFinaleVenue = 'Candela de La Ronda';
 const quitoFinaleDuration = 55.5;
 const quitoFinaleFadeAt = 53.85;
-const finaleFrameWidth = 160;
-const finaleFrameHeight = 176;
+const finaleFrameWidth = 112;
+const finaleFrameHeight = 124;
+const finaleDancerWidth = 160;
+const finaleDancerHeight = 176;
 const finaleGround = 169;
+const finaleFramesPerBeat = 8;
+const finaleBeatsPerPhrase = 2;
+const finaleClosingBeat = 104;
 const finaleCreatorLines = [
   { title:'Llegaste muy lejos', text:'Recorriste Quito, llenaste el pasaporte y volviste a La Ronda para la última noche. Me alegra que hayas llegado hasta aquí.' },
   { title:'Gracias por jugar', text:'Gracias por recorrer este Quito conmigo. Ya hicieron espacio para ti en la pista. Esta última canción es para ti.' },
@@ -38,15 +43,11 @@ const finaleShots = [
   { at:51,angle:'high',zoom:1,pan:0 },
   { at:53,angle:'front',zoom:1.27,pan:0 },
 ];
-const finaleDancePhrases = [
-  [0,1,2,3,4,2,5,6,0,1,7,8,4,3,9,2],
-  [5,1,2,3,0,6,5,2,7,4,8,9,10,3,11,2],
-  [0,4,1,3,7,6,5,2,9,8,10,4,5,6,11,2],
-];
+const finaleDanceFiles = ['paso','contratiempo','saludo','cierre'];
+const finaleDanceOrder = [0,0,1,0,1,0,2,0,1,2,0,2];
 const finaleGlow = ['#57dbe9','#f5a888','#e57abd','#a58bfa','#ffdc95'];
 let quitoFinaleReady = false;
 let quitoFinale = null;
-let quitoFinaleAssets;
 
 function syncQuitoFinaleUnlock() {
   quitoFinaleReady = quitoSeals().every(seal=>seal.earned);
@@ -86,13 +87,9 @@ function buildFinaleCast(hero) {
 }
 
 function prepareFinaleAssets() {
-  if (!quitoFinaleAssets) {
-    const rooms = Object.fromEntries(Object.entries(finaleAngles).map(([key,angle])=>[key,loadImage(angle.file)]));
-    const atlas = loadImage('quito-candela-baile-elenco.webp');
-    quitoFinaleAssets = Promise.all([atlas,...Object.values(rooms)].map(image=>image.decode()))
-      .then(()=>({rooms,atlas})).catch(error=>{quitoFinaleAssets=null;throw error;});
-  }
-  return quitoFinaleAssets;
+  const rooms = Object.fromEntries(Object.entries(finaleAngles).map(([key,angle])=>[key,loadImage(angle.file)]));
+  const dances = finaleDanceFiles.map(file=>loadImage(`quito-candela-baile-${file}.webp`));
+  return Promise.all([...dances,...Object.values(rooms)].map(image=>image.decode())).then(()=>({rooms,dances}));
 }
 
 function openQuitoFinale() {
@@ -277,29 +274,27 @@ function drawFinaleLights(paint,angle,time,detail) {
 function positionFinaleDancer(dancer,angle,time,high) {
   const beat=Math.max(0,(time-.02)*2);
   const offset=dancer.lead?0:(dancer.index%4)*.14;
-  const phrase=finaleDancePhrases[(Math.floor((beat+offset)/8)+(dancer.lead?0:dancer.index%3))%finaleDancePhrases.length];
-  const step=Math.floor((beat+offset)*2)%phrase.length;
-  const frame=time>=54.5?11:phrase[step];
-  const wave=Math.sin((beat+offset)*Math.PI*.5);
-  const sway=motionReduced?0:wave*(dancer.lead?.021:.012);
+  const localBeat=beat+offset;
+  const closing=localBeat>=finaleClosingBeat;
+  const phrase=Math.floor(localBeat/finaleBeatsPerPhrase);
+  const group=dancer.lead?0:dancer.index%3;
+  const clip=closing?3:finaleDanceOrder[(phrase+group)%finaleDanceOrder.length];
+  const frame=closing ? Math.min(16,Math.floor((localBeat-finaleClosingBeat)*finaleFramesPerBeat)) :
+    Math.floor((localBeat%finaleBeatsPerPhrase)*finaleFramesPerBeat);
   const crescent=dancer.lead||motionReduced?0:Math.min(clamp((time-25.5)/3,0,1),clamp((49-time)/3,0,1));
-  const u=.50+(dancer.u-.50)*(1-crescent*.09)+sway;
-  const depth=dancer.v+(motionReduced?0:Math.cos((beat+offset)*Math.PI)*.009);
-  const back=depth+crescent*(Math.abs(dancer.u-.50)-.23)*.21;
+  const u=.50+(dancer.u-.50)*(1-crescent*.09);
+  const back=dancer.v+crescent*(Math.abs(dancer.u-.50)-.23)*.21;
   const [x,y]=finaleGroundPoint(angle,u,back);
   const scale=(angle.scale[0]+(angle.scale[1]-angle.scale[0])*back)*(dancer.lead?1.17:1);
-  const face=dancer.lead
-    ? (Math.floor(beat/8)%2===0?1:-1)
-    : (dancer.u>.5?-1:1);
+  const face=dancer.u>.5?-1:1;
   const height=(high ? .80 : 1)*scale;
-  const lift=motionReduced?0:(frame===10?2.4:1)*Math.max(0,Math.sin((beat+offset)*Math.PI))*scale*5;
-  return { x:Math.round(x),y:Math.round(y),scale,height,face,lift:Math.round(lift),frame,row:finaleAtlasRows.get(dancer.art) };
+  return { x:Math.round(x),y:Math.round(y),scale,height,face,clip,frame,row:finaleAtlasRows.get(dancer.art) };
 }
 
 function drawFinaleDancers(paint,scene,angle,high) {
   const actors=scene.dancers.map(actor=>positionFinaleDancer(actor,angle,scene.time,high)).sort((a,b)=>a.y-b.y);
-  const pixels=(actor,y,height)=>paint.drawImage(scene.art.atlas,actor.frame*finaleFrameWidth,actor.row*finaleFrameHeight,
-    finaleFrameWidth,finaleFrameHeight,-finaleFrameWidth/2*actor.scale,y,finaleFrameWidth*actor.scale,height);
+  const pixels=(actor,y,height)=>paint.drawImage(scene.art.dances[actor.clip],actor.frame*finaleFrameWidth,actor.row*finaleFrameHeight,
+    finaleFrameWidth,finaleFrameHeight,-finaleDancerWidth/2*actor.scale,y,finaleDancerWidth*actor.scale,height);
   paint.save();
   finalePath(paint,angle.floor);
   paint.clip();
@@ -308,7 +303,7 @@ function drawFinaleDancers(paint,scene,angle,high) {
     paint.translate(actor.x,actor.y);
     paint.scale(actor.face,-1);
     paint.globalAlpha=.125;
-    pixels(actor,-finaleGround*actor.height*.29,finaleFrameHeight*actor.height*.29);
+    pixels(actor,-finaleGround*actor.height*.29,finaleDancerHeight*actor.height*.29);
     paint.restore();
   }
   paint.restore();
@@ -318,9 +313,9 @@ function drawFinaleDancers(paint,scene,angle,high) {
     paint.fillRect(actor.x-span/2,actor.y-2,span,4);
     paint.fillRect(actor.x-span*.36,actor.y-4,span*.72,8);
     paint.save();
-    paint.translate(actor.x,actor.y-actor.lift);
+    paint.translate(actor.x,actor.y);
     paint.scale(actor.face,1);
-    pixels(actor,-finaleGround*actor.height,finaleFrameHeight*actor.height);
+    pixels(actor,-finaleGround*actor.height,finaleDancerHeight*actor.height);
     paint.restore();
   }
 }
