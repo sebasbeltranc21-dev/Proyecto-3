@@ -1,0 +1,97 @@
+.quito-finale {
+  display: grid;
+  place-items: center;
+  background: #100b1d;
+}
+#quito-finale-canvas {
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.finale-opening {
+  position: absolute;
+  inset: auto 0 8%;
+  width: fit-content;
+  max-width: 90%;
+  margin-inline: auto;
+  padding: 9px clamp(13px,3cqw,34px);
+  border-block: 2px solid #ba8d67;
+  background: #171229e6;
+  text-align: center;
+}
+.finale-opening p { color: #d7bcae; font-size: clamp(11px,1.6cqw,18px); }
+.finale-opening strong {
+  color: #ffdc8f;
+  font: 700 clamp(16px,4.3cqw,46px)/1.1 var(--ui-font);
+  text-shadow: 2px 3px #69345a;
+}
+.finale-pause {
+  position: absolute;
+  top: clamp(6px,1.5cqw,18px);
+  right: clamp(6px,1.5cqw,18px);
+  font-size: clamp(12px,1.8cqw,19px);
+  background: #26182fdf;
+}
+.finale-timeline {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  accent-color: #f3b761;
+  background: #251c38;
+}
+.finale-timeline::-webkit-progress-bar { background: #251c38; }
+.finale-timeline::-webkit-progress-value { background: #f3b761; }
+.finale-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 12px;
+  background: #10091be5;
+}
+.finale-card {
+  width: min(100%,570px);
+  padding: clamp(11px,3cqw,29px);
+  border: 3px solid #d9a978;
+  background: #251938;
+  box-shadow: inset 0 0 0 3px #4a2c4d, 5px 6px #100a20;
+  text-align: center;
+}
+#finale-kicker { color: #deb3ca; font-size: clamp(13px,1.7cqw,20px); }
+#finale-heading {
+  margin: clamp(6px,2cqw,15px) 0;
+  color: #ffdc8d;
+  font-size: clamp(28px,7cqw,74px);
+  text-shadow: 4px 5px #813d67;
+}
+#finale-heading:focus { outline: none; }
+#finale-caption { font-size: clamp(13px,1.8cqw,19px); }
+.finale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  margin-top: clamp(10px,2cqw,19px);
+}
+.finale-mission {
+  width: 100%;
+  margin-top: 10px;
+  min-height: 42px;
+  padding: 7px;
+  text-align: left;
+  white-space: normal;
+  letter-spacing: 0;
+}
+@media (max-width:640px) and (orientation:portrait) {
+  .quito-finale {
+    background: linear-gradient(#110b1ded,#1d1224ee), url(assets/quito-candela-frente.webp) center / cover;
+  }
+  #quito-finale-canvas { border-block: 2px solid #b2817a; }
+  .finale-opening { bottom: 15%; }
+}

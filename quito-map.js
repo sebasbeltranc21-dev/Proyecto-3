@@ -169,6 +169,9 @@ function quitoAtlasDetail() {
   const note = room.station ? (metroStops[room.station].fictional ? 'Ruta ficticia al campus de la USFQ.' :
     'Acércate al tren para elegir destino o busca el letrero de salida para volver a la calle.') : quitoAtlasNotes[id];
   story.append(quitoRow('p',note));
+  if (quitoFinaleReady && id===quitoFinaleRoom) {
+    story.append(quitoRow('h4',quitoFinaleName),quitoRow('p',quitoFinaleObjective()));
+  }
 
   const route = quitoAtlasRoute(current,id);
   if (route.length) {
@@ -275,6 +278,8 @@ function quitoAtlasMissions(type) {
           note:{new:'Habla con Mateo en el mercado.',asked:'Busca el cajón encima de las cajas en la Plaza de San Francisco.',
             found:'Devuelve el cajón a Mateo en el mercado.',delivered:'El cajón volvió a manos de Mateo.'}[pickup],
           status:pickup==='delivered'?'Completado':'Encargo'},
+        ...(quitoFinaleReady ? [{id:'passport',title:quitoFinaleName,room:quitoFinaleRoom,note:quitoFinaleObjective(),
+          status:quitoProgress.finaleSeen?'Completado':'Misión final'}] : []),
       ];
     },
     minijuegos:()=>Object.entries(quitoGames).map(([id,item])=>({id,title:item.title,room:item.room,note:item.instruction,
@@ -304,7 +309,7 @@ function quitoAtlasMissions(type) {
       copy.append(quitoRow('span',quitoRooms[room].name,'quito-atlas-mission-location'));
       card.addEventListener('click',()=>selectQuitoAtlasPlace(room,true));
     }
-    picture.append(quitoSealArt(id,earned.has(id)));
+    picture.append(quitoSealArt(id,earned.has(id) || (id==='passport' && quitoFinaleReady)));
     card.append(picture,copy);
     return card;
   }));

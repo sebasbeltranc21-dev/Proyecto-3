@@ -118,6 +118,7 @@ function readQuitoExtras(saved={}) {
   const skyStop = [0,1,2].includes(saved.skyStop) ? saved.skyStop : 0;
   const bakeryBest = Number.isInteger(saved.bakeryBest) && saved.bakeryBest>=0 && saved.bakeryBest<=bakeryTotal ? saved.bakeryBest : 0;
   return {time,skyStop,bakeryBest,corners:validList(saved.corners,quitoCorners),games:validList(saved.games,quitoGames),
+    finaleInvited:saved.finaleInvited===true,finaleSeen:saved.finaleSeen===true,
     outfit:Object.hasOwn(quitoOutfits,saved.outfit) ? saved.outfit : 'normal'};
 }
 
@@ -196,12 +197,16 @@ function advanceQuitoHour(dt) {
 }
 
 function quitoPointAvailable(point) {
-  return (!point.phase || (point.phase==='night')===quitoNight()) &&
+  return (!point.finale || quitoFinaleReady) && (!point.phase || (point.phase==='night')===quitoNight()) &&
     (point.skyStop===undefined || point.skyStop===quitoProgress.skyStop) &&
     (!point.seal || quitoSealCount()>=point.seal);
 }
 
 function addQuitoExpansionPoints(room,points) {
+  if (room===quitoFinaleRoom) {
+    points.push({x:825,reach:40,door:true,finale:true,label:'Entrar · '+quitoFinaleVenue,
+      board:{lines:['CANDELA','DE LA RONDA'],style:'esmalte',ink:'#ffdfa7'},boardOffset:51,use:openQuitoFinale});
+  }
   for (const [id,corner] of Object.entries(quitoCorners)) {
     if (corner.room===room && !quitoProgress.corners.includes(id)) {
       points.push({x:corner.x, corner:id, phase:corner.phase, reach:42, label:'Mirar el detalle',use:()=>findQuitoCorner(id)});
@@ -237,6 +242,7 @@ function findQuitoCorner(id) {
 }
 
 function getQuitoObjective() {
+  if (quitoFinaleReady) return quitoFinaleObjective();
   if (quitoProgress.guitar!=='complete') return guitarQuest[quitoProgress.guitar].objective;
   if (quitoProgress.errand!=='delivered') return 'Mateo busca ayuda con un cajón en el Mercado de San Francisco.';
   const next = Object.entries(quitoGames).find(([id])=>!quitoProgress.games.includes(id));
@@ -313,6 +319,11 @@ function showQuitoSeals() {
     return row;
   }));
   $('quito-unlock-copy').textContent = 'Trajes con 2 y 6 sellos. Discos con 1, 4, 7 y 9. Duelos secretos con 5 y 8.';
+  const mission = $('quito-finale-mission');
+  mission.hidden = !quitoFinaleReady;
+  mission.textContent = quitoProgress.finaleSeen
+    ? 'VOLVER A CANDELA DE LA RONDA'
+    : 'MISIÓN FINAL · '+quitoFinaleName.toUpperCase();
 }
 
 function openQuitoOffice(section) {

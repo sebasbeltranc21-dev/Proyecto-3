@@ -15,7 +15,9 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" sizes="180x180">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="quito-bakery.css">
+  <link rel="stylesheet" href="quito-finale.css">
   <script defer src="quito-bakery.js"></script>
+  <script defer src="quito-finale.js"></script>
   <script defer src="quito-expansion.js"></script>
   <script defer src="quito-map.js"></script>
   <script defer src="scene-wind.js"></script>
@@ -168,6 +170,26 @@
         <button id="bakery-pause" class="pixel-button secondary" type="button" aria-keyshortcuts="Escape P" hidden>PAUSA</button>
       </footer>
     </section>
+    <section id="quito-finale" class="game-screen quito-finale" aria-label="Última noche en La Ronda" tabindex="-1" hidden>
+      <canvas id="quito-finale-canvas" width="960" height="540" aria-hidden="true"></canvas>
+      <div id="finale-opening" class="finale-opening" aria-hidden="true" hidden>
+        <p>Centro Histórico de Quito</p><strong>Candela de La Ronda</strong>
+      </div>
+      <button id="finale-pause" class="pixel-button secondary finale-pause" type="button" aria-keyshortcuts="Escape P" hidden>PAUSA</button>
+      <progress id="finale-timeline" class="finale-timeline" aria-label="Avance de la cinemática" hidden></progress>
+      <div id="finale-overlay" class="finale-overlay" hidden>
+        <div class="finale-card">
+          <p id="finale-kicker">QUITO A PIE</p>
+          <h2 id="finale-heading" class="screen-heading" tabindex="-1" aria-live="polite"></h2>
+          <p id="finale-caption"></p>
+          <div class="finale-actions">
+            <button id="finale-resume" class="pixel-button primary" type="button" hidden>CONTINUAR</button>
+            <button id="finale-return" class="pixel-button secondary" type="button">VOLVER A QUITO</button>
+            <button id="finale-title" class="pixel-button secondary" type="button" hidden>IR AL TÍTULO</button>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <p id="fullscreen-status" class="fullscreen-status" role="status" hidden></p>
@@ -205,6 +227,7 @@
         <strong id="quito-seal-count"></strong>
         <progress id="quito-seal-progress" aria-label="Sellos del pasaporte"></progress>
       </div>
+      <button id="quito-finale-mission" class="pixel-button primary finale-mission" type="button" hidden></button>
       <ul id="quito-seals" class="quito-seal-list"></ul>
     </section>
   </dialog>

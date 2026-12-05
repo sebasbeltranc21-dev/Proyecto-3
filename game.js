@@ -661,6 +661,7 @@ const soundtrack = {
   lobbyTime: ['lobby-time.mp3', 'Lobby Time', quitoAmbientCredit],
   localForecastElevator: ['local-forecast-elevator.mp3', 'Local Forecast – Elevator', quitoAmbientCredit],
   bossaAntigua: ['bossa-antigua.mp3', 'Bossa Antigua', quitoAmbientCredit],
+  quitoFinale: ['quito-candela-thrills-at-night.mp3', 'Thrills at Night', 'Final de Quito a pie · Audio adjunto'],
 };
 const campaignMusic = [soundtrack.carondelet, soundtrack.panecillo, soundtrack.equator, soundtrack.penas,
   soundtrack.barranco, soundtrack.quilotoa, soundtrack.waterfall, soundtrack.tortuga, soundtrack.siege, soundtrack.siege];
@@ -699,7 +700,8 @@ function storyMusic() {
 }
 
 function applyMusicLevel(channel, immediate=false) {
-  const volume = channel.volume*channel.level*musicDuck;
+  const finale = channel.file===soundtrack.quitoFinale[0] ? finaleMusicGain() : 1;
+  const volume = channel.volume*channel.level*musicDuck*finale;
   if (channel.gain) {
     const value = channel.gain.gain;
     if (immediate) {
@@ -752,13 +754,15 @@ function updateMusicMix(dt) {
 }
 
 function syncMusic(restart = false) {
-  const [file, name, style] = ['match','bakery'].includes(currentScreen) ?
+  const finale = currentScreen==='finale';
+  const [file, name, style] = finale ? soundtrack.quitoFinale : ['match','bakery'].includes(currentScreen) ?
     (state.mode === 'duel' ? soundtrack.duel : state.mode === 'story' ? storyMusic() :
       state.quito ? soundtrack[quitoSerenade() ? 'barranco' : (state.quito.record ?? state.stage.music)] : campaignMusic[stageIndex]) : soundtrack.title;
   $('track-name').textContent = name;
   $('track-style').textContent = style;
   const activity = state?.quito?.activity;
   if (!soundUnlocked || !musicEnabled || document.hidden || (activity?.id==='rhythm' && activity.mode==='play') ||
+      (finale && quitoFinale?.mode!=='play') ||
       (state && !['playing','story-scene','quito-talk','knockout'].includes(state.status))) {
     stopMusicMix();
     return;
@@ -780,7 +784,10 @@ function syncMusic(restart = false) {
     channel.target = channel.level = 0;
     applyMusicLevel(channel,true);
     element.src = asset(file);
-  } else if (changed || restart) element.currentTime = 0;
+  } else if (!finale && (changed || restart)) element.currentTime = 0;
+  if (finale && (restart || changed || Math.abs(element.currentTime-quitoFinale.time)>.07)) {
+    element.currentTime = quitoFinale.time;
+  }
   element.play().then(()=>{
     if (request!==musicRequest) return;
     for (const item of musicChannels) item.target = Number(item===channel);
@@ -945,8 +952,9 @@ function refreshFullscreenControls() {
   if (leftNative) {
     const pauseOnExit = !fullscreenExitRequested;
     fullscreenExitRequested = false;
+    if (pauseOnExit && currentScreen==='finale' && quitoFinale?.mode==='play') playOrPauseFinale();
     if (pauseOnExit && currentScreen==='bakery' && bakeryGame?.mode==='play') toggleBakeryPause();
-    else if (pauseOnExit && currentScreen!=='bakery' && !shownDialog() && ['playing','story-scene'].includes(state?.status)) pause();
+    if (pauseOnExit && currentScreen==='match' && !shownDialog() && ['playing','story-scene'].includes(state?.status)) pause();
   }
   if (currentScreen==='match' && state?.status==='playing' && document.activeElement===document.body && !shownDialog()) {
     canvas.focus({preventScroll:true});
@@ -1070,6 +1078,7 @@ function showScreen(next, restartMusic = next==='match') {
   $('character-screen').hidden = next!=='characters';
   $('arena').hidden = next!=='match';
   $('bakery-screen').hidden = next!=='bakery';
+  $('quito-finale').hidden = next!=='finale';
   syncMusic(restartMusic);
 }
 
@@ -1104,6 +1113,7 @@ function startStoryRoom(index, score=0, player=null) {
 }
 
 function rememberQuito() {
+  syncQuitoFinaleUnlock();
   try { localStorage.setItem(quitoSaveKey,JSON.stringify(quitoProgress)); return true; }
   catch { return false; }
 }
@@ -1220,7 +1230,8 @@ function updateQuitoTarget() {
   },null);
   const button = $('quito-interact');
   quito.target = target;
-  if (target && button.textContent!==target.label) button.textContent = target.label;
+  const caption = target?.finale && !quitoNight() ? 'Esperar al anochecer' : target?.label;
+  if (caption && button.textContent!==caption) button.textContent = caption;
   button.hidden = !target;
 }
 
@@ -2637,6 +2648,7 @@ function update(dt) {
     return;
   }
   if (state.quito) advanceQuitoHour(dt);
+  if (state.quito) updateQuitoFinaleInvite();
   if (state.quito?.trip && state.clock>=state.quito.trip.duration) {
     visitQuito(`metro-${state.quito.trip.to}`,284);
     const stop = metroStops[state.stage.station];
@@ -4097,7 +4109,8 @@ function frame(now) {
   const dt = Math.min(.033,(now-last)/1000 || 0);
   last = now;
   updateMusicMix(dt);
-  if (currentScreen==='bakery') updateQuitoBakery(dt);
+  if (currentScreen==='finale') updateQuitoFinale(dt);
+  else if (currentScreen==='bakery') updateQuitoBakery(dt);
   else if (!state) {
     if (currentScreen==='title' && !document.hidden) drawTitleAmbience(now);
     if (currentScreen==='characters') drawHero(now);
@@ -4184,6 +4197,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (shownDialog()) return;
+  if (currentScreen==='finale') { handleFinaleKey(event); return; }
   if (currentScreen==='bakery') { handleBakeryKey(event); return; }
   if (!state) { menuKey(event); return; }
   if (state.status==='knockout') return;
@@ -4231,7 +4245,10 @@ window.addEventListener('keyup', event => {
 });
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => {
-  if (currentScreen==='bakery') {
+  if (currentScreen==='finale') {
+    if (document.hidden && quitoFinale?.mode==='play') playOrPauseFinale();
+    else syncMusic();
+  } else if (currentScreen==='bakery') {
     if (document.hidden && bakeryGame?.mode==='play') toggleBakeryPause();
     syncMusic();
   } else if (document.hidden && !shownDialog() && ['playing','story-scene'].includes(state?.status)) overlay('paused');
@@ -4270,6 +4287,7 @@ $('quito-map').addEventListener('click',openQuitoMap);
 bindQuitoExpansion();
 bindQuitoAtlas();
 bindQuitoBakery();
+bindQuitoFinale();
 for (const id of Object.keys(metroStops)) $(`metro-to-${id}`).addEventListener('click',()=>boardQuitoMetro(id));
 $('quito-metro-dialog').addEventListener('keydown',event => moveMenuFocus(event,Object.keys(metroStops).map(id=>`metro-to-${id}`)));
 for (const dialogId of ['quito-map-dialog','quito-metro-dialog']) {
