@@ -70,19 +70,62 @@
 .quito-finale[data-mode=dialogue] #quito-finale-canvas { visibility: hidden; }
 .quito-finale[data-mode=dialogue] .finale-overlay {
   align-items: end;
-  padding-bottom: clamp(12px,6cqw,64px);
-  background: linear-gradient(#10091b23 14%,#10091b9c 69%,#10091bea 100%);
+  padding: clamp(14px,3cqw,36px);
+  background: linear-gradient(transparent 30%,#10091b24 62%,#10091bbf 100%);
 }
 .quito-finale[data-mode=dialogue] .finale-card {
-  width: min(100%,660px);
+  position: relative;
+  width: min(100%,940px);
+  margin-top: 18px;
+  padding: clamp(20px,3cqw,33px) clamp(12px,3cqw,34px) clamp(10px,2cqw,21px);
+  border-color: #bc8298;
+  background: #21152f;
+  box-shadow: inset 0 0 0 3px #4f3053, 5px 6px #100a20;
   text-align: left;
 }
-.quito-finale[data-mode=dialogue] #finale-heading {
-  font-size: clamp(20px,4.35cqw,41px);
-  text-align: left;
+.quito-finale[data-mode=dialogue] #finale-kicker {
+  position: absolute;
+  top: 0;
+  left: clamp(10px,3cqw,24px);
+  transform: translateY(-60%);
+  padding: 4px 12px;
+  border: 2px solid #e0a694;
+  background: #663650;
+  box-shadow: 3px 3px #150d22;
+  color: #ffedc7;
+  font-weight: 700;
+  letter-spacing: .07em;
 }
-.quito-finale[data-mode=dialogue] #finale-caption { line-height: 1.35; }
-.quito-finale[data-mode=dialogue] .finale-actions { justify-content: flex-start; }
+.quito-finale[data-mode=dialogue] #finale-caption {
+  min-height: 2.7em;
+  color: #fff1db;
+  font-size: clamp(16px,2.45cqw,28px);
+  line-height: 1.35;
+}
+.quito-finale[data-mode=dialogue] .finale-actions {
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+.quito-finale[data-mode=dialogue] #finale-return { order: -1; }
+.quito-finale[data-mode=dialogue] #finale-resume { margin-inline-start: auto; }
+.quito-finale[data-mode=dialogue] #finale-resume::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 10px;
+  margin-inline-start: 7px;
+  background: currentColor;
+  clip-path: polygon(0 0,25% 0,25% 20%,50% 20%,50% 40%,100% 40%,100% 60%,50% 60%,50% 80%,25% 80%,25% 100%,0 100%);
+}
+@container (max-width: 550px) {
+  .quito-finale[data-mode=dialogue] .finale-actions .pixel-button {
+    min-height: 36px;
+    padding: 4px 7px;
+    font-size: 12px;
+    letter-spacing: 0;
+  }
+}
 #finale-kicker { color: #deb3ca; font-size: clamp(13px,1.7cqw,20px); }
 #finale-heading {
   margin: clamp(6px,2cqw,15px) 0;
@@ -112,6 +155,7 @@
   .quito-finale {
     background: linear-gradient(#110b1ded,#1d1224ee), url(assets/quito-candela-frente.webp) center / cover;
   }
+  .quito-finale[data-mode=dialogue] { background-size: cover; }
   #quito-finale-canvas { border-block: 2px solid #b2817a; }
   .finale-opening { bottom: 15%; }
 }

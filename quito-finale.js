@@ -16,8 +16,8 @@ const finaleAccentPeak = 8;
 const finaleDownbeat = .02;
 const finaleDanceEntrance = 2.02;
 const finaleCreatorLines = [
-  { title:'Llegaste muy lejos', text:'Recorriste Quito, llenaste el pasaporte y volviste a La Ronda para la última noche. Me alegra que hayas llegado hasta aquí.' },
-  { title:'Gracias por jugar', text:'Gracias por recorrer este Quito conmigo. Ya hicieron espacio para ti en la pista. Esta última canción es para ti.' },
+  'Llegaste muy lejos. ¡Conseguiste todos los sellos!',
+  'Gracias por jugar este juego. Ahora sí, ¡a bailar!',
 ];
 const finaleArtIds = [0,1,2,3,8,9,10,11,...Array.from({length:23},(_,i)=>i+23)];
 const finaleAtlasRows = new Map(finaleArtIds.map((art,i)=>[art,i]));
@@ -187,9 +187,10 @@ function showFinaleControls() {
   $('finale-timeline').hidden=!playing;
   $('finale-timeline').max=quitoFinaleDuration;
   $('finale-timeline').value=time;
-  $('finale-kicker').textContent=dialogue?'SEBAS B. · CREADOR':'QUITO A PIE';
-  $('finale-heading').textContent=dialogue?.title ?? (done?'FIN':locked?'PREPARANDO LA PISTA':error?'FALTA CARGAR EL ARTE':'PAUSA');
-  $('finale-caption').textContent=dialogue?.text ?? (done?'Por Sebas B. con Codex':locked?'Candela de La Ronda':error?'Puedes volver a intentar la carga.':'Última noche en La Ronda');
+  $('finale-kicker').textContent=dialogue?'SEBAS B.':'QUITO A PIE';
+  $('finale-heading').hidden=Boolean(dialogue);
+  $('finale-heading').textContent=dialogue?'':done?'FIN':locked?'PREPARANDO LA PISTA':error?'FALTA CARGAR EL ARTE':'PAUSA';
+  $('finale-caption').textContent=dialogue ?? (done?'Por Sebas B. con Codex':locked?'Candela de La Ronda':error?'Puedes volver a intentar la carga.':'Última noche en La Ronda');
   $('finale-resume').hidden=done||locked;
   $('finale-resume').textContent=dialogue?(line===finaleCreatorLines.length-1?'EMPEZAR EL BAILE':'SIGUIENTE'):error?'REINTENTAR':'CONTINUAR';
   $('finale-title').hidden=!done;
