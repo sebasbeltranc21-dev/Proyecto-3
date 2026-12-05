@@ -63,19 +63,19 @@ const quitoCorners = {
 };
 const quitoGames = {
   rhythm:{title:'Compás de La Ronda', room:'ronda', x:368, art:24, phase:'night', instruction:'Pulsa la flecha cuando su nota llegue a la línea dorada. Acierta 8 de 12.'},
-  sky:{title:'Cartas del cielo', room:'observatorio', phase:'night', instruction:'Sigue la pista y marca las estrellas en orden. Visita los tres puntos del recorrido.'},
   agility:{title:'Vuelta al Cuadrángulo', room:'campus', x:368, phase:'day', instruction:'Recoge los cinco banderines en orden. Salta para alcanzar los que están arriba. Tienes 22 segundos.'},
   bakery:{title:'Hornada dorada', room:'panaderia', contact:'elisa', instruction:'Habla con Elisa y entra al obrador. Retira las bandejas cuando estén doradas.'},
 };
 const quitoSealArtIds = [
   'guitar','errand','balcony','mural','garden','mural-pleno','zaguan','gargola','parque-magdalena',
-  'rhythm','sky','agility','sol','mateo','dario','elisa','tomas','maite',
+  // Leave the retired slot empty so the other seals keep their artwork.
+  'rhythm',null,'agility','sol','mateo','dario','elisa','tomas','maite',
   'julian','lucia','camila','maribel','simon','farolera','relojero','locked','passport',
 ];
 const quitoSealArtColumns = 9;
 const quitoSealArtRows = 3;
 const quitoSealTile = 80;
-const quitoSealArtIndex = new Map(quitoSealArtIds.map((id,index)=>[id,index]));
+const quitoSealArtIndex = new Map(quitoSealArtIds.map((id,index)=>[id,index]).filter(([id])=>id!==null));
 const quitoOutfits = {
   normal:{title:'Traje habitual', count:0},
   ronda:{title:'Traje de La Ronda', count:2, cloth:[[32,16,28],[121,44,65],[225,133,135]]},
@@ -105,7 +105,6 @@ const quitoRecords = [
 const quitoLetters = [
   {from:'Sol',condition:()=>quitoProgress.guitar==='complete',text:'La guitarra volvió a sonar. Te dejo una púa para que recuerdes la serenata.'},
   {from:'Mateo',condition:()=>quitoProgress.errand==='delivered',text:'Gracias por recuperar el cajón. Cuando pases por el mercado, el primer café va por mi cuenta.'},
-  {from:'Maite',condition:()=>quitoProgress.games.includes('sky'),text:'Guardé una copia de tu carta celeste. Mira qué lejos llegaste siguiendo unas pocas estrellas.'},
   {from:'Camila',condition:()=>quitoProgress.games.includes('agility'),text:'El cronómetro del Cuadrángulo te espera si quieres otra vuelta. Ahí va un banderín para el despacho.'},
   {from:'Los músicos de La Ronda',condition:()=>quitoProgress.games.includes('rhythm'),text:'Ya aprendiste nuestra entrada. La próxima vez arrancamos cuando tú marques el compás.'},
   {from:'Elisa',condition:()=>quitoProgress.games.includes('bakery'),text:'Los panes llegaron dorados a la vitrina. Te mando el sello de la hornada y un pan para el despacho.'},
@@ -115,9 +114,8 @@ const quitoLetters = [
 function readQuitoExtras(saved={}) {
   const validList = (list,table) => Array.isArray(list) ? [...new Set(list.filter(key=>Object.hasOwn(table,key)))] : [];
   const time = Number.isFinite(saved.time) ? Math.max(0,saved.time)%(quitoShiftSeconds*2) : 0;
-  const skyStop = [0,1,2].includes(saved.skyStop) ? saved.skyStop : 0;
   const bakeryBest = Number.isInteger(saved.bakeryBest) && saved.bakeryBest>=0 && saved.bakeryBest<=bakeryTotal ? saved.bakeryBest : 0;
-  return {time,skyStop,bakeryBest,corners:validList(saved.corners,quitoCorners),games:validList(saved.games,quitoGames),
+  return {time,bakeryBest,corners:validList(saved.corners,quitoCorners),games:validList(saved.games,quitoGames),
     finaleInvited:saved.finaleInvited===true,finaleSeen:saved.finaleSeen===true,
     outfit:Object.hasOwn(quitoOutfits,saved.outfit) ? saved.outfit : 'normal'};
 }
@@ -198,7 +196,6 @@ function advanceQuitoHour(dt) {
 
 function quitoPointAvailable(point) {
   return (!point.finale || quitoFinaleReady) && (!point.phase || (point.phase==='night')===quitoNight()) &&
-    (point.skyStop===undefined || point.skyStop===quitoProgress.skyStop) &&
     (!point.seal || quitoSealCount()>=point.seal);
 }
 
@@ -214,10 +211,7 @@ function addQuitoExpansionPoints(room,points) {
   }
   for (const [id,game] of Object.entries(quitoGames)) {
     if (game.room!==room || game.contact) continue;
-    if (id==='sky') {
-      quitoCharts.forEach((chart,index)=>points.push({ x:chart.x,art:32,phase:game.phase,activity:id,skyStop:index,
-        reach:46,label:`Carta ${index+1} · ${chart.stop}`,use:()=>openQuitoActivity(id) }));
-    } else points.push({x:game.x,art:game.art,phase:game.phase,activity:id,reach:46,label:game.title,use:()=>openQuitoActivity(id)});
+    points.push({x:game.x,art:game.art,phase:game.phase,activity:id,reach:46,label:game.title,use:()=>openQuitoActivity(id)});
   }
   for (const [id,person] of Object.entries(quitoNightRivals)) {
     if (person.room===room) points.push({x:person.x,art:person.art,phase:'night',seal:person.seal,nightRival:id,
@@ -344,7 +338,6 @@ function showQuitoOfficeSection(section) {
   if (section==='board') {
     content.append(quitoRow('h3','Quién necesita ayuda'),quitoRow('p',getQuitoObjective()));
     if (!quitoProgress.games.includes('rhythm')) content.append(quitoRow('p','De noche, los músicos de La Ronda buscan a quien pueda marcarles el compás.'));
-    if (!quitoProgress.games.includes('sky')) content.append(quitoRow('p','En el Observatorio guardan tres cartas para el recorrido nocturno.'));
     if (!quitoProgress.games.includes('agility')) content.append(quitoRow('p','De día puedes correr por banderines en el Cuadrángulo de la USFQ.'));
     if (!quitoProgress.games.includes('bakery')) content.append(quitoRow('p','Elisa necesita ayuda con los hornos de la panadería de San Blas.'));
     content.append(quitoRow('h3','Correspondencia'));
@@ -402,12 +395,6 @@ function showQuitoOfficeSection(section) {
 const quitoRhythmPattern = [0,1,2,3,2,0,1,3,0,2,1,3];
 const quitoRhythmStep = .54;
 const quitoRhythmLead = 2.15;
-const quitoStars = [[18,26],[48,17],[81,27],[29,58],[58,50],[78,66],[18,83],[62,87]];
-const quitoCharts = [
-  {name:'El Cóndor', stop:'Mirador', x:250, path:[0,1,2], hint:'Traza las alas de izquierda a derecha con las tres estrellas de arriba.'},
-  {name:'La Cometa', stop:'Patio', x:430, path:[1,4,5,7], hint:'Parte de arriba al centro. Baja al centro, sigue a la estrella derecha y termina abajo a la derecha.'},
-  {name:'El Caracol', stop:'Telescopio', x:762, path:[6,3,4,7], hint:'Parte de abajo a la izquierda, sube a la estrella izquierda del medio, cruza al centro y baja a la derecha.'},
-];
 const quitoPennants = [[248,0],[369,98],[523,67],[671,105],[798,0]];
 
 function getQuitoActivityMessage(text) {
@@ -430,7 +417,6 @@ function prepareQuitoActivity(id,message,action) {
   $('quito-activity-start').textContent = action;
   $('quito-activity-start').hidden = false;
   $('quito-rhythm').hidden = true;
-  $('quito-sky').hidden = true;
   $('quito-activity-score').textContent = '';
   showQuitoSealResult($('quito-activity-seal'),null);
   getQuitoActivityMessage(message);
@@ -440,10 +426,6 @@ function startQuitoActivity() {
   const quito = state?.quito;
   const game = quito?.activity;
   if (!game || game.mode==='play') return;
-  if (game.mode==='stop') {
-    $('quito-activity-dialog').close();
-    return;
-  }
   if (game.id==='agility') {
     $('quito-activity-dialog').close();
     delete quito.activity;
@@ -461,47 +443,24 @@ function startQuitoActivity() {
   }
   game.mode = 'play';
   $('quito-activity-start').hidden = true;
-  if (game.id==='rhythm') {
-    Object.assign(game,{age:0,index:0,hits:0,beat:-1,notes:[]});
-    for (let lane=0;lane<4;lane++) {
-      const track = $(`quito-rhythm-track-${lane}`);
-      track.textContent = '';
-      quitoRhythmPattern.forEach((key,index)=>{
-        if (key!==lane) return;
-        const note = quitoRow('i','','rhythm-note');
-        note.setAttribute('aria-hidden','true');
-        track.append(note);
-        game.notes[index] = note;
-      });
-    }
-    $('quito-rhythm').hidden = false;
-    $('quito-rhythm-key-0').focus();
-    $('quito-activity-score').textContent = '0 / 12 · Aciertos';
-    getQuitoActivityMessage('Prepárate. Escucha la entrada.');
-    syncMusic();
-    updateQuitoRhythm(0);
-  } else {
-    game.chart = quitoProgress.skyStop;
-    game.trail = [];
-    $('quito-sky').hidden = false;
-    const field = $('quito-star-field');
-    field.textContent = '';
-    game.skyLinks = quitoRow('div','','sky-links');
-    game.skyLinks.setAttribute('aria-hidden','true');
-    field.append(game.skyLinks);
-    game.stars = quitoStars.map(([x,y],index)=>{
-      const button = quitoRow('button',String(index+1),'sky-star');
-      button.type = 'button';
-      button.setAttribute('aria-label',`Estrella ${index+1}`);
-      button.style.setProperty('--star-x',`${x}%`);
-      button.style.setProperty('--star-y',`${y}%`);
-      button.addEventListener('click',()=>chooseQuitoStar(index));
-      field.append(button);
-      return button;
+  Object.assign(game,{age:0,index:0,hits:0,beat:-1,notes:[]});
+  for (let lane=0;lane<4;lane++) {
+    const track = $(`quito-rhythm-track-${lane}`);
+    track.textContent = '';
+    quitoRhythmPattern.forEach((key,index)=>{
+      if (key!==lane) return;
+      const note = quitoRow('i','','rhythm-note');
+      note.setAttribute('aria-hidden','true');
+      track.append(note);
+      game.notes[index] = note;
     });
-    showQuitoChart();
-    game.stars[0].focus();
   }
+  $('quito-rhythm').hidden = false;
+  $('quito-rhythm-key-0').focus();
+  $('quito-activity-score').textContent = '0 / 12 · Aciertos';
+  getQuitoActivityMessage('Prepárate. Escucha la entrada.');
+  syncMusic();
+  updateQuitoRhythm(0);
 }
 
 function quitoBeat(beat) {
@@ -564,56 +523,6 @@ function pressQuitoRhythm(lane) {
   finishQuitoBeat(game,hit,hit?'¡A TIEMPO!':'OTRA FLECHA');
 }
 
-function showQuitoChart() {
-  const game = state.quito.activity;
-  const chart = quitoCharts[game.chart];
-  $('quito-activity-score').textContent = `Figura ${game.chart+1} / ${quitoCharts.length} · ${chart.name}`;
-  getQuitoActivityMessage(chart.hint);
-  game.stars.forEach((star,index)=>star.setAttribute('aria-pressed',String(game.trail.includes(index))));
-  game.skyLinks.textContent = '';
-  for (let i=1;i<game.trail.length;i++) {
-    const [a,b] = quitoStars[game.trail[i-1]];
-    const [c,d] = quitoStars[game.trail[i]];
-    const line = quitoRow('i','','sky-link');
-    line.style.setProperty('left',`${a}%`);
-    line.style.setProperty('top',`${b}%`);
-    line.style.setProperty('width',`${Math.hypot(c-a,(d-b)/2)}%`);
-    line.style.setProperty('transform',`rotate(${Math.atan2((d-b)/2,c-a)}rad)`);
-    game.skyLinks.append(line);
-  }
-}
-
-function chooseQuitoStar(index) {
-  const game = state?.quito?.activity;
-  if (game?.id!=='sky' || game.mode!=='play' || game.trail.includes(index)) return;
-  const chart = quitoCharts[game.chart];
-  if (index!==chart.path[game.trail.length]) {
-    game.trail = [];
-    showQuitoChart();
-    getQuitoActivityMessage(`Prueba otra vez. ${chart.hint}`);
-    return;
-  }
-  game.trail.push(index);
-  tone('point');
-  if (game.trail.length===chart.path.length) {
-    const next = game.chart+1;
-    quitoProgress.skyStop = next%quitoCharts.length;
-    quitoProgress.x = state.player.x;
-    rememberQuito();
-    if (next===quitoCharts.length) {
-      finishQuitoActivity('sky',true,'Cartas del cielo completadas. Maite deja una copia en tu oficina.');
-      return;
-    }
-    game.mode = 'stop';
-    getQuitoActivityMessage(`Figura completa. Camina hacia la derecha hasta el siguiente punto: ${quitoCharts[next].stop}.`);
-    $('quito-activity-start').textContent = 'SEGUIR RECORRIDO';
-    $('quito-activity-start').hidden = false;
-    $('quito-activity-start').focus();
-    return;
-  }
-  showQuitoChart();
-}
-
 function updateQuitoAgility(dt) {
   const { quito,player } = state;
   const game = quito.agility;
@@ -649,9 +558,8 @@ function finishQuitoActivity(id,success,message) {
     rememberQuito();
     tone('win');
   }
-  prepareQuitoActivity(id,message,id==='sky'?'TERMINAR':success?'REPETIR':'REINTENTAR');
+  prepareQuitoActivity(id,message,success?'REPETIR':'REINTENTAR');
   if (first) showQuitoSealResult($('quito-activity-seal'),id);
-  if (id==='sky') state.quito.activity.mode = 'stop';
   if (shownDialog()!==$('quito-activity-dialog')) $('quito-activity-dialog').showModal();
   $('quito-activity-start').focus();
   syncMusic();
@@ -727,12 +635,9 @@ function drawQuitoExtraPoint(point,active) {
     drawQuitoExtraPerson(33,x+61,{filter:'hue-rotate(16deg)'});
     drawSerenadeNotes(x+26,FLOOR-118,state.clock);
   }
-  if (point.activity==='sky') {
-    drawQuitoFurnitureAsset('telescope',x+47,FLOOR-9);
-  }
   if (point.nightRival || point.activity) {
     const caption = point.nightRival ? (point.seal?'DUELO SECRETO':'RETO NOCTURNO') :
-      {rhythm:'RITMO',sky:'CARTAS DEL CIELO',agility:'AGILIDAD'}[point.activity];
+      {rhythm:'RITMO',agility:'AGILIDAD'}[point.activity];
     const half = caption.length*3+16;
     const y = FLOOR-(point.art?143:28);
     rect(x-half,y-9,half*2,19,'#20182de5');
@@ -766,7 +671,6 @@ function drawQuitoOfficeSouvenirs() {
   const items = [
     [quitoProgress.guitar==='complete','guitar'],
     [quitoProgress.errand==='delivered','errand'],
-    [quitoProgress.games.includes('sky'),'sky'],
     [quitoProgress.games.includes('agility'),'agility'],
     [quitoProgress.games.includes('bakery'),'bakery'],
     [quitoProgress.wins.length>=3,'passport'],

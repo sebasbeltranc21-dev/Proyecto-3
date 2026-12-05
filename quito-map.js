@@ -34,7 +34,7 @@ const quitoAtlasNotes = {
   gabinete:'Clara te orienta por los salones de Carondelet.',
   salon:'Acércate a la galería para leer sobre los retratos presidenciales.',
   alameda:'El parque conecta el Metro, el Observatorio y el camino a la Basílica.',
-  observatorio:'Habla con Maite. Cuando anochece aparecen las cartas del cielo.',
+  observatorio:'Habla con Maite para retarla a un asalto de reflejos.',
   ejido:'Sigue hacia El Arbolito para visitar la Asamblea o entra al Paseo de los Artistas.',
   artistas:'Julián pinta en el paseo y te propone una ronda de práctica.',
   arbolito:'La senda une El Ejido con la Plaza Juan Montalvo, frente a la Asamblea.',

@@ -818,22 +818,6 @@ dialog.pixel-panel.quito-atlas {
 .rhythm-lane:nth-child(2) .rhythm-note { background: #96cde8; box-shadow: inset 0 3px #d8f2fa, 0 3px #432745; }
 .rhythm-lane:nth-child(3) .rhythm-note { background: #b8a8ff; box-shadow: inset 0 3px #e6daff, 0 3px #432745; }
 .rhythm-lane:nth-child(4) .rhythm-note { background: #e88eaa; box-shadow: inset 0 3px #ffcbbb, 0 3px #432745; }
-.sky-star-field {
-  position: relative;
-  aspect-ratio: 2;
-  margin-top: 10px;
-  border: 3px double #8d7bad;
-  background: radial-gradient(ellipse at 30% 30%,#323663 0,#25254b 53%,#17162f 90%);
-}
-.sky-star {
-  position: absolute; z-index: 1; display: grid; place-items: center;
-  left: var(--star-x); top: var(--star-y); transform: translate(-50%,-50%);
-  width: clamp(25px,8vw,34px); height: clamp(25px,8vw,34px);
-  color: #29203e; background: #e5d9ff; border: 3px solid #a092bf; font: inherit; font-weight: 700;
-}
-.sky-star[aria-pressed=true] { background: #ffda80; border-color: #af7956; }
-.sky-links { position: absolute; inset: 0; pointer-events: none; }
-.sky-link { position: absolute; height: 2px; background: #ffdb87; transform-origin: left center; pointer-events: none; }
 #quito-map { padding: 2px 7px; }
 .metro-panel #metro-origin { color: #a4e4ec; margin: 0 0 10px; }
 .metro-panel .mode-choice { padding-block: 7px; }

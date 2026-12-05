@@ -3676,6 +3676,7 @@ function drawQuito() {
   }
   drawQuitoMetro();
   if (quito.room==='office') drawQuitoOfficeSouvenirs();
+  if (quito.room==='observatorio') drawQuitoFurnitureAsset('telescope',809,FLOOR-9);
   for (const direction of [-1,1]) {
     const side = direction<0 ? 'left' : 'right';
     const exit = stage.exits?.[side];
