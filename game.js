@@ -247,7 +247,7 @@ const storyRooms = [
   { ...storyPalace, name:'Plaza Grande', sceneTitle:'CARONDELET EN LLAMAS', backdrop:'historia-carondelet.webp',
     music:'siege', finalPhaseMusic:'brawl', sceneCast:'shade', tint:'#6c3e58', leader:storyCast.shade,
     paving:['#2f2638','#514050','#644c60','#74596d','#83697c','#a7899c'],
-    embers:[[250,333],[604,291],[805,342]], guide:'Enfrenta a La Sombra frente a Carondelet.',
+    guide:'Enfrenta a La Sombra frente a Carondelet.',
     blocks:[[343,345,103,crates],[682,325,108,crates]], rivals:[[632,0,21]],
     medkits:[[222,FLOOR]],
     intro:[['shade','Vega cumplió su parte. Cuando llegaste, el palacio ya era nuestro.','protest'],
@@ -257,7 +257,7 @@ const storyRooms = [
   { ...storyPalace, name:'Salón Amarillo', sceneTitle:'EL ÚLTIMO ASALTO', backdrop:'historia-salon-amarillo.webp',
     music:'bossBattle', sceneCast:'condesa', tint:'#7a434d', leader:storyCast.condesa,
     paving:['#452526','#704330','#8a5536','#a06b40','#ba8351','#dcaa67'],
-    embers:[[142,310],[784,316],[902,282]], guide:'Derrota a La Condesa y recupera Carondelet.',
+    guide:'Derrota a La Condesa y recupera Carondelet.',
     blocks:[[335,342,118,table],[677,321,104,crates]], rivals:[[640,0,storyCast.condesa.art]],
     medkits:[[218,FLOOR],[394,342],[565,FLOOR],[806,FLOOR]],
     kitDrops:{ pads:[[136,FLOOR],[491,FLOOR],[644,FLOOR],[739,321]], first:2.3,interval:6.8,lifetime:10.5,heal:50,phaseDelay:1.1 },
@@ -602,6 +602,7 @@ const tintedSupportSheets = supportSheets.map(() => new Map());
 const bossActionSheet = loadImage('boss-actions.webp');
 const bombArt = loadImage('bombas-arcade.webp');
 const firstAidArt = loadImage('botiquines-arcade.webp');
+const titleAmbienceArt = motionReduced ? null : loadImage('title-plaza.webp');
 const scenes = stages.map((_, index) => loadImage(`scene-${index}.webp`));
 const panoramas = stages.map((stage, index) => stage.gang ? scenes[index] : loadImage(`panorama-${index}.webp`));
 const floors = stages.map((_, index) => loadImage(`floor-${index}.webp`));
@@ -1398,7 +1399,7 @@ function startMatch(score = 0, opponent = null, story = null, quito = null) {
   const medkits = (quito && !challenger ? [] : stage.medkits ?? []).map(([x,floor]) => ({ x,y:floor-22,used:false }));
   const kitDrops = stage.kitDrops ? { nextAt:stage.duel ? Infinity : stage.kitDrops.first, nextPad:0, active:null } : null;
   state = { stage, character, opponent, quito, mode:quito?'quito':versus?'duel':story?'story':'campaign', score:score+tokens.filter(token=>token.used).length*20, startScore:score, platforms, walls, surfaces, rivals, tokens, medkits, kitDrops,
-    bombs:[], sweeps:[], projectiles:[], effects:[], particles:[], clock:0, camera:0, status:story?'story-scene':'playing', combo:0, comboLeft:0, notice:'', noticeTime:0, shake:0, freeze:0, resultAge:0, duelStarted:false, exitArmed:true, exitRewarded:false,
+    bombs:[], sweeps:[], projectiles:[], effects:[], particles:[], clock:0, ambienceTime:0, camera:0, status:story?'story-scene':'playing', combo:0, comboLeft:0, notice:'', noticeTime:0, shake:0, freeze:0, resultAge:0, duelStarted:false, exitArmed:true, exitRewarded:false,
     duelEscape:null, duelArrivalUntil:0, knockout:null, revealRoom,
     storyIndex:story?.index,storyScene:null,storyRevealUntil:0,storyClearAt:null,
     player:{ x:quito?.x ?? (versus?245:128),y:FLOOR,vx:0,vy:0,face:1,hp:story?.player?.hp ?? 100,focus:story?.player?.focus ?? (versus?50:0),grounded:true, wall:0, coyote:0, jumpBuffer:0, jumpAge:0, dash:0,dashWait:0,dashBuffer:0,inv:0,airLock:0, hurt:0, airborneStrike:false, strike:null, buffer:null, chain:-1, chainUntil:0, walking:false, stride:0, landing:0 } };
@@ -2726,31 +2727,25 @@ function rect(x,y,w,h,color) { ctx.fillStyle = color; ctx.fillRect(Math.round(x)
 function label(text,x,y,color,size=14,align='center') { ctx.font = `700 ${size}px "Pixel UI", Consolas, monospace`; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = '#120d24'; ctx.fillText(text,Math.round(x)+2,Math.round(y)+2); ctx.fillStyle = color; ctx.fillText(text,Math.round(x),Math.round(y)); }
 function visible(x,w=0) { return x+w > state.camera-100 && x < state.camera+W+100; }
 
-function drawEmbers(stage,time) {
-  if (!stage.embers || motionReduced) return;
-  const warm = ['#ffc074','#ff8d5a','#ffd59b'];
-  for (const [x,y] of stage.embers) {
-    for (let spark=0;spark<8;spark++) {
-      const rise = (time*42+spark*13+x*.2)%107;
-      const drift = Math.sin(time*2+spark*2.2)*(8+rise*.2);
-      ctx.globalAlpha = .85*(1-rise/115);
-      rect(x+drift,y-rise,spark%3===0?4:2,2,warm[spark%3]);
-    }
-  }
-  ctx.globalAlpha = 1;
+function stageAmbienceTime() {
+  return motionReduced ? 0 : state.ambienceTime;
 }
 
-function drawRoomPlane(room, ground, x=0) {
+function drawRoomPlane(room,ground,x=0,night=false,animate=true) {
   const { end,pavingLine,preserveSky } = state.stage;
   const width = end+100;
   const seam = FLOOR-17;
   const cut = Math.round(room.naturalHeight*pavingLine);
+  const time = animate ? stageAmbienceTime() : 0;
+  const metroView = state.stage.station ? roomBackdrops.get(quitoRooms.tren) :
+    state.quito?.trip ? roomBackdrops.get(quitoRooms['pasaje-24']) : undefined;
+  const options = { night,plane:ground?'floor':'back',trip:state.quito?.trip?.duration,metroView };
   if (ground) {
     const depth = Math.min(room.naturalHeight-cut,Math.round((H-seam)*room.naturalWidth/width));
-    ctx.drawImage(room,0,cut,room.naturalWidth,depth,x,seam,width,H-seam);
+    sceneAmbience.draw(ctx,room,0,cut,room.naturalWidth,depth,x,seam,width,H-seam,time,options);
   } else {
     const top = preserveSky ? 0 : Math.max(0,cut-Math.round(seam*room.naturalWidth/width));
-    ctx.drawImage(room,0,top,room.naturalWidth,cut-top,x,0,width,seam);
+    sceneAmbience.draw(ctx,room,0,top,room.naturalWidth,cut-top,x,0,width,seam,time,options);
   }
 }
 
@@ -2758,19 +2753,21 @@ function drawRoomLayer(base,ground,x=0) {
   const alternate = state.quito ? quitoAlternateBackdrop() : null;
   const room = alternate?.complete && alternate.naturalWidth ? alternate : base;
   if (!room?.complete || !room.naturalWidth) return false;
-  drawRoomPlane(room,ground,x);
+  const night = state.quito ? quitoNight() : state.storyIndex>=3;
+  drawRoomPlane(room,ground,x,night);
   const lighting = state.quito?.lightChange;
   if (lighting && lighting.from!==room && state.clock-lighting.at<roomLightTime) {
     ctx.save();
     ctx.globalAlpha *= 1-(state.clock-lighting.at)/roomLightTime;
-    drawRoomPlane(lighting.from,ground,x);
+    drawRoomPlane(lighting.from,ground,x,!night);
     ctx.restore();
   }
   return true;
 }
 
 function drawBackground(worldOffset = 0) {
-  const { stage,camera,clock } = state;
+  const { stage,camera } = state;
+  const time = stageAmbienceTime();
   const room = roomBackdrops.get(stage);
   if (stage.pavingLine !== undefined) {
     rect(0,0,W,H,stage.tint);
@@ -2779,7 +2776,8 @@ function drawBackground(worldOffset = 0) {
   }
   if (room?.complete && room.naturalWidth) {
     const drift = Math.max(0,stage.end-W+100)*.66;
-    ctx.drawImage(room,-Math.round(camera*.66),0,W+Math.round(drift),H);
+    sceneAmbience.draw(ctx,room,0,0,room.naturalWidth,room.naturalHeight,
+      -Math.round(camera*.66),0,W+Math.round(drift),H,time,{night:true});
     return;
   }
   const panorama = panoramas[stageIndex];
@@ -2788,25 +2786,21 @@ function drawBackground(worldOffset = 0) {
   sky.addColorStop(0,'#111333'); sky.addColorStop(.52,stage.tint); sky.addColorStop(1,'#221c37');
   ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
   if (panorama.complete && panorama.naturalWidth) {
+    const night = ![4,5,6,7,8].includes(stageIndex);
     if (stage.nativePanorama) {
       const aspect = panorama.naturalWidth/panorama.naturalHeight;
       const width = Math.max(W+150,Math.round(FLOOR*aspect));
       const height = Math.round(width/aspect);
       const scroll = clamp(camera/(stage.end-W+100),0,1);
-      ctx.drawImage(panorama,-Math.round((width-W)*scroll),FLOOR-height,width,height);
+      sceneAmbience.draw(ctx,panorama,0,0,panorama.naturalWidth,panorama.naturalHeight,
+        -Math.round((width-W)*scroll),FLOOR-height,width,height,time,{night});
     } else {
-      ctx.drawImage(panorama,Math.round(-100-camera*.78),0,stage.end+640,FLOOR);
+      sceneAmbience.draw(ctx,panorama,0,0,panorama.naturalWidth,panorama.naturalHeight,
+        Math.round(-100-camera*.78),0,stage.end+640,FLOOR,time,{night});
     }
   } else if (scene.complete && scene.naturalWidth) {
     ctx.drawImage(scene,-48-camera*.067,-36,W+176,492);
   }
-  for (let i=0;i<32;i++) {
-    const x = (i*149+29-camera*.2) % (W+20);
-    const y = 13+(i*61)%100;
-    ctx.globalAlpha = .22+(Math.sin(clock*1.3+i)+1)*.17;
-    rect(x,y,i%4===0 ? 3 : 2,2,stage.light);
-  }
-  ctx.globalAlpha = 1;
   const mist = ctx.createLinearGradient(0,0,0,H);
   mist.addColorStop(0,'#17123125'); mist.addColorStop(.68,'#160f2928'); mist.addColorStop(1,'#1d0d30a0');
   ctx.fillStyle = mist; ctx.fillRect(0,0,W,H);
@@ -3583,20 +3577,6 @@ function drawQuitoMetro() {
   if (!quito.trip) return;
   const stop = metroStops[quito.trip.to];
   const progress = clamp(clock/quito.trip.duration,0,1);
-  const windows = [[112,134,213,91],[633,134,219,91]];
-  if (!motionReduced) for (const [x,y,width,height] of windows) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x,y,width,height);
-    ctx.clip();
-    ctx.globalAlpha = .57;
-    for (let i=0;i<5;i++) {
-      const light = x+width-((clock*(190+progress*64)+i*61)%(width+55));
-      rect(light,y+17+(i%3)*30,22+i*3,3,i%2?'#7098cf':'#d4a76d');
-      rect(light+12,y+21+(i%3)*30,12,2,'#b3d8f7');
-    }
-    ctx.restore();
-  }
   drawQuitoSignArt(quitoSignArt.estacion,W/2,76,356,44);
   drawQuitoSignLabel([`DESTINO · ${stop.name.toUpperCase()}`,quito.trip.direction],W/2,72,'#ecf6ff',12,284);
   rect(326,88,308,3,'#35465d');
@@ -3804,7 +3784,6 @@ function draw() {
   ctx.translate(worldOffset,0);
   scenery();
   if (vision) drawRivalVision(rival,vision);
-  drawEmbers(state.stage,state.clock);
   if (state.quito?.room==='campus') drawQuitoCampusDetails();
   drawQuito();
   for (const rival of state.rivals) drawSprite(rival,sprites[rival.sprite],false);
@@ -3928,7 +3907,6 @@ function drawStoryScene() {
   ctx.imageSmoothingEnabled = false;
   drawBackground();
   drawGround();
-  drawEmbers(stage,state.clock+scene.age);
   rect(0,30,W,H-58,'#1e12311c');
   const street = stage.end>860;
   const group = scene.outcome==='fight' && (storyIndex<2 || street);
@@ -3953,7 +3931,7 @@ function drawStoryScene() {
     ctx.rect(248,259,59,66);
     ctx.rect(238,324,77,10);
     ctx.clip();
-    drawRoomPlane(background,false);
+    drawRoomPlane(background,false,0,false,false);
     ctx.restore();
   }
   rect(0,0,W,42,'#160f25');
@@ -3980,6 +3958,23 @@ function drawHero(now) {
   heroCtx.clearRect(0,0,256,240);
   paintFrame(heroCtx,sheet,pose,0,Math.round(225*(1-stretch)),256,Math.round(240*stretch));
   $('hero-figure').classList.add('is-animated');
+}
+
+let titleAmbienceTick = -1;
+function drawTitleAmbience(now) {
+  const art = titleAmbienceArt;
+  const tick = Math.floor(now*.018);
+  if (!art?.complete || !art.naturalWidth || tick===titleAmbienceTick) return;
+  const canvas = $('title-ambience');
+  if (titleAmbienceTick<0) {
+    canvas.width = art.naturalWidth;
+    canvas.height = art.naturalHeight;
+    canvas.hidden = false;
+  }
+  titleAmbienceTick = tick;
+  const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = false;
+  sceneAmbience.draw(context,art,0,0,art.naturalWidth,art.naturalHeight,0,0,canvas.width,canvas.height,tick/18);
 }
 
 function setModePreviewPaused(paused) {
@@ -4059,8 +4054,10 @@ function drawModePreview(dt) {
   modeCtx.imageSmoothingEnabled = false;
   const cut = Math.round(plaza.naturalHeight*.795);
   const seam = compact ? 275 : 351;
-  modeCtx.drawImage(plaza,0,0,plaza.naturalWidth,cut,0,0,width,seam);
-  modeCtx.drawImage(plaza,0,cut,plaza.naturalWidth,plaza.naturalHeight-cut,0,seam,width,modePreview.height-seam);
+  const time = motionReduced ? 0 : tick/35;
+  sceneAmbience.draw(modeCtx,plaza,0,0,plaza.naturalWidth,cut,0,0,width,seam,time,{plane:'back'});
+  sceneAmbience.draw(modeCtx,plaza,0,cut,plaza.naturalWidth,plaza.naturalHeight-cut,
+    0,seam,width,modePreview.height-seam,time,{plane:'floor'});
   for (let pair=0;pair<characters.length/2;pair++) drawModePair(pair,tick/35,compact);
 }
 
@@ -4070,19 +4067,23 @@ function frame(now) {
   last = now;
   updateMusicMix(dt);
   if (!state) {
+    if (currentScreen==='title' && !document.hidden) drawTitleAmbience(now);
     if (currentScreen==='characters') drawHero(now);
     if (currentScreen==='modes' && !document.hidden) drawModePreview(dt);
   } else if (state.status==='playing' || (state.status==='knockout' && !document.hidden)) {
+    if (!document.hidden && !shownDialog()) state.ambienceTime += dt;
     if (state.status==='playing') updateQuitoRhythm(dt);
     update(dt);
     draw();
   }
   else if (state.status==='story-scene' && !document.hidden) {
+    state.ambienceTime += dt;
     state.storyScene.age += dt;
     state.storyScene.shotAge += dt;
     draw();
   }
   else if (state.status==='quito-talk' && !document.hidden) {
+    state.ambienceTime += dt;
     state.quito.talk.age += dt;
     draw();
   }

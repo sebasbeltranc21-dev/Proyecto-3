@@ -13,12 +13,13 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="quito-expansion.js"></script>
   <script defer src="quito-map.js"></script>
+  <script defer src="scene-ambience.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
   <main class="cabinet" aria-label="Ecuador a Puño Limpio">
     <section id="title-screen" class="game-screen title-screen" aria-labelledby="title">
-      <div class="title-stage" id="title-art" aria-hidden="true"></div>
+      <div class="title-stage" id="title-art" aria-hidden="true"><canvas id="title-ambience" width="960" height="480" hidden></canvas></div>
       <span class="frame-corners" aria-hidden="true"></span>
       <img id="title-left-actor" class="title-actor title-actor-left" alt="">
       <img id="title-right-actor" class="title-actor title-actor-right" alt="">
