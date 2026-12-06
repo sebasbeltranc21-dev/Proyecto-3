@@ -150,9 +150,9 @@ const sceneWind = (() => {
     const pad = 4;
     const width = Math.max(1,Math.round(w*scaleX));
     const height = Math.max(1,Math.round(h*scaleY));
-    const boundedFlag = type==='flag' && (palette==='draped' || palette==='bounded');
+    const bounded = outline && (palette==='draped' || palette==='bounded');
     const crop = makeCanvas(width,height);
-    if (boundedFlag) {
+    if (bounded) {
       trace(crop,outline.map(([px,py])=>[(px-x)*scaleX,(py-y)*scaleY]));
       crop.clip();
       crop.drawImage(img,x*scaleX,y*scaleY,width,height,0,0,width,height);
@@ -239,8 +239,9 @@ const sceneWind = (() => {
       draped ? 5.8 : type==='bag' ? 4.8 : 7.5;
     const breeze = windAt(time,x);
     return position => {
-      // Flags are tied to a mast and drapes hang from a bar.
-      const free = position**1.28;
+      // The gabinete curtains are held in place by their tiebacks.
+      const anchor = type==='curtain' && draped ? Math.min(1,Math.abs(position-.60)*5) : 1;
+      const free = position**1.28*anchor;
       const cadence = time*(flag?4.0:2.7)-position*(flag?7.2:3.9)+x*.016;
       const bend = free*flex*(.56*breeze+.45*Math.sin(cadence)+.17*Math.sin(cadence*1.66+.4));
       const tuck = free*flex*(.19*Math.cos(cadence+.6)+.13*Math.sin(time*1.4+x*.018));
@@ -252,8 +253,7 @@ const sceneWind = (() => {
     const {x,y,w,h,type,front,back,outline,draped} = layer;
     const flag = type==='flag' && !draped;
     if (outline) {
-      // Moving folds stay within the visible fabric. The mast, mural and
-      // window reflections in the Assembly remain on the original plane.
+      // Keep the moving folds inside the fabric's stationary outline.
       ctx.save();
       trace(ctx,outline);
       ctx.clip();
