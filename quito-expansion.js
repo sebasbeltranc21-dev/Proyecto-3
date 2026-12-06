@@ -94,14 +94,10 @@ const quitoClothingProfiles = {
 const quitoOutfitCache = new WeakMap();
 const quitoOfficeFiles = {
   board:{ file:'quito-oficina-tablero.webp', height:103 },
-  music:{ file:'quito-oficina-tocadiscos.webp', height:110 },
   outfits:{ file:'quito-oficina-armario.webp', height:140 },
   shelf:{ file:'quito-oficina-vitrina.webp', height:63 },
   telescope:{ file:'quito-observatorio-telescopio.webp', height:80 },
 };
-const quitoRecords = [
-  {key:'barranco',count:1}, {key:'rosalina',count:4}, {key:'casinoDelfino',count:7}, {key:'biancoHills',count:9},
-];
 const quitoLetters = [
   {from:'Sol',condition:()=>quitoProgress.guitar==='complete',text:'La guitarra volvió a sonar. Te dejo una púa para que recuerdes la serenata.'},
   {from:'Mateo',condition:()=>quitoProgress.errand==='delivered',text:'Gracias por recuperar el cajón. Cuando pases por el mercado, el primer café va por mi cuenta.'},
@@ -218,7 +214,7 @@ function addQuitoExpansionPoints(room,points) {
       reach:47,label:`Hablar con ${person.name}`,use:()=>talkQuito(id)});
   }
   if (room==='office') {
-    for (const [section,x,label] of [['board',305,'Tablero y correspondencia'],['music',559,'Tocadiscos'],['outfits',812,'Armario']]) {
+    for (const [section,x,label] of [['board',305,'Tablero y correspondencia'],['outfits',812,'Armario']]) {
       points.push({x,office:section,reach:44,label,use:()=>openQuitoOffice(section)});
     }
   }
@@ -312,7 +308,7 @@ function showQuitoSeals() {
     row.append(mark,copy);
     return row;
   }));
-  $('quito-unlock-copy').textContent = 'Trajes con 2 y 6 sellos. Discos con 1, 4, 7 y 9. Duelos secretos con 5 y 8.';
+  $('quito-unlock-copy').textContent = 'Trajes con 2 y 6 sellos. Duelos secretos con 5 y 8.';
   const mission = $('quito-finale-mission');
   mission.hidden = !quitoFinaleReady;
   mission.textContent = quitoProgress.finaleSeen
@@ -332,7 +328,7 @@ function showQuitoOfficeSection(section) {
   const content = $('quito-office-content');
   const count = quitoSealCount();
   content.textContent = '';
-  for (const tab of ['board','music','outfits']) {
+  for (const tab of ['board','outfits']) {
     $(`office-tab-${tab}`).setAttribute('aria-pressed',String(tab===section));
   }
   if (section==='board') {
@@ -363,32 +359,21 @@ function showQuitoOfficeSection(section) {
     }
     return;
   }
-  function option(label,detail,isDisabled,isSelected,use) {
-    const button = quitoRow('button',label,'menu-button office-option');
+  content.append(quitoRow('h3','Trajes'));
+  for (const [id,outfit] of Object.entries(quitoOutfits)) {
+    const available = count>=outfit.count;
+    const button = quitoRow('button',outfit.title,'menu-button office-option');
     button.type = 'button';
-    button.disabled = isDisabled;
-    button.setAttribute('aria-pressed',String(isSelected));
-    button.append(quitoRow('small',detail));
-    button.addEventListener('click',use);
+    button.disabled = !available;
+    button.setAttribute('aria-pressed',String(quitoProgress.outfit===id));
+    button.append(quitoRow('small',available?'Disponible':`${outfit.count} sellos`));
+    button.addEventListener('click',()=>{
+      quitoProgress.outfit = id;
+      rememberQuito();
+      draw();
+      showQuitoOfficeSection('outfits');
+    });
     content.append(button);
-  }
-  if (section==='music') {
-    const play = key => { state.quito.record = key; syncMusic(); showQuitoOfficeSection('music'); };
-    content.append(quitoRow('h3','Discos del despacho'));
-    option('Ambiente de la oficina','Pista habitual',false,!state.quito.record,()=>play(null));
-    for (const {key,count:required} of quitoRecords) {
-      option(soundtrack[key][1],count>=required?'Disponible':`${required} sellos`,count<required,state.quito.record===key,()=>play(key));
-    }
-  } else {
-    content.append(quitoRow('h3','Trajes'));
-    for (const [id,outfit] of Object.entries(quitoOutfits)) {
-      option(outfit.title,count>=outfit.count?'Disponible':`${outfit.count} sellos`,count<outfit.count,quitoProgress.outfit===id,()=>{
-        quitoProgress.outfit = id;
-        rememberQuito();
-        draw();
-        showQuitoOfficeSection('outfits');
-      });
-    }
   }
 }
 
@@ -572,7 +557,7 @@ function bindQuitoExpansion() {
     if (state?.status==='playing') canvas.focus();
   });
   $('quito-agility-stop').addEventListener('click',()=>{endQuitoAgility(false); canvas.focus();});
-  for (const section of ['board','music','outfits']) {
+  for (const section of ['board','outfits']) {
     $(`office-tab-${section}`).addEventListener('click',()=>showQuitoOfficeSection(section));
   }
   $('quito-activity-start').addEventListener('click',startQuitoActivity);
@@ -655,7 +640,6 @@ function drawQuitoOfficeProp(x,section,active) {
     rect(x-2,y-11,4,8,'#fddb91');
     rect(x-4,y-9,8,4,'#fddb91');
   }
-  if (section==='music' && state.quito.record) drawSerenadeNotes(x,y-14,state.clock);
 }
 
 function drawQuitoFurnitureAsset(id,x,ground) {

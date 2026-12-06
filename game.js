@@ -757,7 +757,7 @@ function syncMusic(restart = false) {
   const finale = currentScreen==='finale';
   const [file, name, style] = finale ? soundtrack.quitoFinale : ['match','bakery'].includes(currentScreen) ?
     (state.mode === 'duel' ? soundtrack.duel : state.mode === 'story' ? storyMusic() :
-      state.quito ? soundtrack[quitoSerenade() ? 'barranco' : (state.quito.record ?? state.stage.music)] : campaignMusic[stageIndex]) : soundtrack.title;
+      state.quito ? soundtrack[quitoSerenade() ? 'barranco' : state.stage.music] : campaignMusic[stageIndex]) : soundtrack.title;
   $('track-name').textContent = name;
   $('track-style').textContent = style;
   const activity = state?.quito?.activity;

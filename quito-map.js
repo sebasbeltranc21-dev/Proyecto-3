@@ -30,7 +30,7 @@ const quitoAtlasNotes = {
   panaderia:'Elisa te invita a probar tus reflejos mientras se enfría el pan.',
   basilica:'Bruno fotografía las torres. Con la iluminación nocturna se distingue una gárgola que da un sello.',
   patio:'Desde el patio se entra al despacho, al Gabinete Manuela Sáenz y al Salón Amarillo.',
-  office:'Consulta el tablero, lee tus cartas o revisa los discos y trajes que has desbloqueado.',
+  office:'Consulta el tablero, lee tus cartas o revisa los trajes que has desbloqueado.',
   gabinete:'Clara te orienta por los salones de Carondelet.',
   salon:'Acércate a la galería para leer sobre los retratos presidenciales.',
   alameda:'El parque conecta el Metro, el Observatorio y el camino a la Basílica.',
