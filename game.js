@@ -4342,8 +4342,36 @@ for (const [trigger,dialogId] of [['help','controls-dialog'],['pause-controls','
   ['sound','sound-dialog'],['pause-sound','sound-dialog'],['credits','credits-dialog']]) {
   $(trigger).addEventListener('click',() => $(dialogId).showModal());
 }
+const adminForm = $('admin-form');
+const adminPin = $('admin-pin');
+const adminFeedback = $('admin-feedback');
+$('credits-admin').addEventListener('click', () => {
+  adminForm.reset();
+  adminPin.removeAttribute('aria-invalid');
+  adminFeedback.textContent = '';
+  $('admin-dialog').showModal();
+});
+adminForm.addEventListener('submit', event => {
+  event.preventDefault();
+  if (adminPin.value !== '2026') {
+    adminFeedback.textContent = 'PIN incorrecto.';
+    adminPin.setAttribute('aria-invalid','true');
+    adminPin.focus();
+    adminPin.select();
+    return;
+  }
+  collection.coins = new Set(coinIds);
+  collection.boss = true;
+  saveCollection();
+  adminForm.reset();
+  $('admin-dialog').close();
+  $('credits-dialog').close();
+  menu();
+  $('title-duel').focus({preventScroll:true});
+  tone('win');
+});
 for (const dialog of [$('controls-dialog'),$('sound-dialog'),$('credits-dialog'),$('quito-map-dialog'),$('quito-metro-dialog'),
-  $('quito-office-dialog'),$('quito-activity-dialog'),$('duel-lock-dialog')]) {
+  $('quito-office-dialog'),$('quito-activity-dialog'),$('duel-lock-dialog'),$('admin-dialog')]) {
   dialog.querySelector('[data-close]').addEventListener('click',() => dialog.close());
   dialog.addEventListener('click',event => { if (event.target === dialog) dialog.close(); });
 }

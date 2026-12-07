@@ -293,6 +293,7 @@
     <nav class="credits-links" aria-label="Sitio oficial">
       <a class="pixel-link" href="https://ecuador-a-puno-limpio.vercel.app/" target="_blank" rel="noopener noreferrer">Versión oficial</a>
     </nav>
+    <button class="pixel-button secondary credits-admin" id="credits-admin" type="button" aria-haspopup="dialog">Acceso admin</button>
     <p>Sátira ficticia con personajes caricaturizados, rivales inventados e ilustraciones originales. Las siglas corresponden a agrupaciones asociadas a distintas etapas de sus carreras políticas. Las habilidades son parte del juego.</p>
     <h3>Música ecuatoriana</h3>
     <ul class="sources">
@@ -356,6 +357,16 @@
       <li><a href="https://www.cne.gob.ec/documents/Estadisticas/Publicaciones/Presidentes/12.%20lucio%20gutierrez%20borbua.pdf" target="_blank" rel="noopener noreferrer">CNE · Lucio Gutiérrez y Sociedad Patriótica</a></li>
       <li>Tipografía Pixelify Sans · Stefie Justprince. <a href="https://fonts.google.com/specimen/Pixelify+Sans/license" target="_blank" rel="noopener noreferrer">Licencia SIL OFL</a></li>
     </ul>
+  </dialog>
+  <dialog id="admin-dialog" class="pixel-panel" aria-labelledby="admin-title" aria-describedby="admin-description">
+    <div class="dialog-head"><h2 id="admin-title" class="screen-heading">ACCESO ADMIN</h2><button class="pixel-button secondary close" aria-label="Cerrar acceso admin" data-close>VOLVER</button></div>
+    <p id="admin-description">Completa el Modo Libre y desbloquea Duelo en esta partida guardada.</p>
+    <form id="admin-form" class="admin-form">
+      <label for="admin-pin">PIN</label>
+      <input id="admin-pin" type="password" inputmode="numeric" autocomplete="off" aria-describedby="admin-feedback" required autofocus>
+      <p id="admin-feedback" role="status"></p>
+      <button class="pixel-button primary" type="submit">DESBLOQUEAR DUELO</button>
+    </form>
   </dialog>
 </body>
 </html>

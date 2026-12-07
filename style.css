@@ -934,6 +934,22 @@ dialog::backdrop { background: #100b26ca; }
 .sources a:hover { color: #ffdf98; }
 .credits-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .credits-links a { text-decoration: none; }
+.credits-admin { margin-top: 12px; }
+.admin-form { display: grid; gap: 8px; margin-top: 14px; }
+.admin-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 2px solid #8b6f9e;
+  background: #1c142d;
+  color: var(--ink);
+  font: inherit;
+}
+.admin-form input:focus-visible { outline: 2px dashed #ffe59d; outline-offset: 2px; }
+.admin-form input[aria-invalid=true] { border-color: #ffb2a9; }
+.admin-form [role=status] { color: #ffb2a9; }
+.admin-form [role=status]:empty { margin-top: -8px; }
+.admin-form button { justify-self: start; }
 
 @media (max-width:700px) {
   .quito-atlas-layout { grid-template-columns: minmax(0,1fr); }
